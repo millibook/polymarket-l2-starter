@@ -1,0 +1,15 @@
+fb4e0eb875980eb88c02d27174b5de3eeff1bab7dd93506d66e5ab1740a350bf  canon/crypto_strike/poly/BTC/strike/book_deltas/2026-12-18.parquet
+3f1c2fb513c061adf89adae825fad8fd7249eee035c65007421e0914b6daa691  canon/crypto_strike/poly/BTC/strike/book_snapshots_1s/2026-12-18.parquet
+924246ad5f4136b8d2d5130a1883a2d78fe9cd8f67666bdd1725c50e2e28cb37  canon/crypto_strike/poly/BTC/strike/markets/2026-12-18.parquet
+f277ecc3092c1d3a6e59ca60cc0e05d1257a046002d7ba18eeab71fa73a7a361  canon/crypto_strike/poly/BTC/strike/trades/2026-12-18.parquet
+436f44bc51e71a9dbf1925265de3e4867fe22f4e9e83017f38485ad8da259fdd  canon/crypto_updown/poly/BTC/5m/book_deltas/2026-12-18.parquet
+3dc06100a5ce49ad1d4fc6103969a002ad6100f38f4a40380280ba66171252f4  canon/crypto_updown/poly/BTC/5m/book_snapshots_1s/2026-12-18.parquet
+6ae3f654191cf7d1bfc96d764d24a288e89005062157ecc58ef4564b2ad8a0b4  canon/crypto_updown/poly/BTC/5m/markets/2026-12-18.parquet
+dd45b65c8ae2b38a4638398821c44f8ae681f54ac217beda9fc2889a82bd5a43  canon/crypto_updown/poly/BTC/5m/trades/2026-12-18.parquet
+2d82159889eadc3f1be14fc312fdb05bcdb1947c0f8c32772cc918f11be52b4d  canon/macro_equity/poly/FED_MACRO/event/book_deltas/2026-12-18.parquet
+0974074dfa7ded463b4f8c7607805d3468ba36d2132a62ecc569f5d10e3f994a  canon/macro_equity/poly/FED_MACRO/event/book_snapshots_1s/2026-12-18.parquet
+644c59992a9a334ad01c5e6827481b06c96f9e5b3db5634cadeb967b40973e6c  canon/macro_equity/poly/FED_MACRO/event/markets/2026-12-18.parquet
+5ae8a276709b15d515f362caa8191cceb479d2709397f8c17ef5916f0486078a  canon/macro_equity/poly/FED_MACRO/event/trades/2026-12-18.parquet
+aa9104d6f9a15fe60c66699f7bcd22c6200d53ef9d72269e511cd26b569e864f  canon/shared_ref/cex_leadlag_dvol/BTC/2026-12-18.parquet
+a76695dc949da1b8ca24dff5249d5907c749c2b87890d11e205f76b2e86523e1  canon/shared_ref/oracle_prices/BTC/2026-12-18.parquet
+b7cedd3444e4f6fd21fc8bc82e91f5ebabe771e09dad5e8baa374af110c66280  canon/smart_money/poly/wallet_fills/2026-12-18.parquet
