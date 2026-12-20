@@ -23,7 +23,7 @@ python3 examples/03_duckdb_settlement_join.py
 |---|---|
 | 01 · 毫秒盘口 | 三场共 1,994,830 条事件。前值冲突即清簿，等新快照恢复。快照、档位更新、独立报价分别统计。 |
 | 02 · 点差与深度 | 两侧可用秒数和总秒数、点差分位数、挂单份数。另按原生分类汇总钱包交割。 |
-| 03 · 事后结算 | 288 场已确权市场。检查最后 60 秒参考数据与逐场结算口径。备用源无法替代官方结算值。 |
+| 03 · 事后结算 | 288 场已确权。按币种和开收盘同秒关联 Chainlink 60 秒 TWAP。样本可复核 288 个开盘价与 287 个收盘价，末场收盘需要次日零点的数据。 |
 
 ## 两种免费样本
 
@@ -34,12 +34,14 @@ python3 examples/03_duckdb_settlement_join.py
 
 研发包中 BTC 的五张轻量表覆盖全天。BTC 毫秒盘口及阶梯、宏观各四张表取 21:30 至 21:45。钱包交割独立抽取 5,000 条，保留 21 列。crypto_updown、crypto_strike、macro_equity、sports、other_event 五个赛道各 1,000 条，抽样比例不代表实际成交占比。钱包地址和交易标识使用一致性哈希，昵称和市场扩展 JSON 留空。
 
+12 月 18 日的 `oracle_prices` 有 86,400 秒原生 Chainlink 现价和同秒 60 秒 TWAP。示例 03 按 `ts_s * 1000 = close_ts_ms` 复核收盘。只在 `recv_ts_ns` 之后使用观测，确权前不使用结果。查看[各来源含义和过渡期](https://millibook.com/quality#oracle-coverage)。
+
 ```sh
 python3 cli/try_free_sample.py --pack quick --extract preview
 python3 cli/try_free_sample.py --pack all --extract research
 ```
 
-[极速包 · 13.19 MiB](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218/btc5m-quick-212e9dc529d4-20261218.zip) · [研发包 · 78.60 MiB](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218/millibook-all-domains-sample-c3de3e118570-20261218.zip) · [SHA-256 校验清单](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218/SHA256SUMS.txt)
+[极速包 · 13.21 MiB](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-chainlink/btc5m-quick-2efa20c51200-20261218.zip) · [研发包 · 84.92 MiB](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-chainlink/millibook-all-domains-sample-720669552960-20261218.zip) · [校验清单](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-chainlink/SHA256SUMS.txt)
 
 新版 CLI 默认优先官网直连。目录或文件下载失败时自动回退到 GitHub，也可用 `--source direct` 只走官网，或用 `--source github` 只走镜像。解压前校验大小与 SHA-256，版本不一致会拒绝混用。
 

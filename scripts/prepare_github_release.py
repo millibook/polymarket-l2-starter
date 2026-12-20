@@ -228,8 +228,8 @@ def build(out: Path):
                     ("README.zh-CN.md", "双样本下载与校验清单"),
                 ):
                     texts[readme], n = re.subn(
-                        r"(?m)^\[.*?\]\(https://github\.com/millibook/polymarket-l2-starter/releases/download/samples-20261218/btc5m-quick-.*$",
-                        f"[{caption}](https://github.com/millibook/polymarket-l2-starter/releases/tag/samples-20261218)",
+                        r"(?m)^\[.*?\]\(https://github\.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-chainlink/btc5m-quick-.*$",
+                        f"[{caption}](https://github.com/millibook/polymarket-l2-starter/releases/tag/samples-20261218-chainlink)",
                         texts[readme],
                     )
                     if n != 1:

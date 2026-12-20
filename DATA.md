@@ -18,7 +18,15 @@ The three BTC rounds include 1,994,830 rows. The strict example reports 993,615 
 
 ## Settlement
 
-All 288 BTC rounds have an official resolution timestamp. Wait for `resolved_ts_ms` before using `settlement_outcome`. The three selected rounds resolved after the end of each market. The reported 60s TWAP is a reference. A fallback feed or a sampled mean cannot establish the official settlement. Read `oracle_source`, `settlement_regime` and `tie_rule` per market.
+All 288 BTC 5m markets have a resolution timestamp. Use `settlement_outcome` only after `resolved_ts_ms`. Check the market's `oracle_source`, `settlement_regime`, `twap_window_sec` and `tie_rule` before comparing prices.
+
+The BTC `oracle_prices` file is the same 2026-12-18 UTC partition as the licensed archive. All 86,400 observations contain both native Chainlink spot and the official 60-second TWAP for that second. The replay package contains 300 of those seconds. No forward-filled or fallback observations are included. `twap_30s` is null when the native 30-second feed is absent.
+
+Join the TWAP on coin and the exact UTC boundary, with `ts_s * 1000 = open_ts_ms` for `price_to_beat` and `ts_s * 1000 = close_ts_ms` for `settlement_price`. The trading interval excludes the closing tick. A separate boundary check needs that tick. The daily excerpt matches all 288 opens and 287 comparable closes within `max(1e-12, abs(official) * 1e-12)`. The last close falls at midnight on December 19. The quick excerpt also ends just before its closing tick. Leave unavailable prices null.
+
+An earlier event recovered on reconnect becomes visible only when the message arrives. `recv_ts_ns` records the later receipt when both sides are present. A one-sided observation never borrows the other side from another second. A local average of spot prices cannot reproduce the published TWAP.
+
+`POLYBOLT_CHAINLINK` identifies the native stream for this excerpt. Historical partitions can contain `RTDS_CHAINLINK` and the separate `RTDS_CRYPTO_PRICES` feed. `BINANCE_VISION_1M_FALLBACK` and `BINANCE_INDEX_CB_FALLBACK` are secondary references. Exclude them from Chainlink settlement checks. See [the coverage report](https://millibook.com/en/quality#oracle-coverage) for the transition and the six-day comparison.
 
 ## Wallet privacy
 

@@ -11,5 +11,5 @@ dd45b65c8ae2b38a4638398821c44f8ae681f54ac217beda9fc2889a82bd5a43  canon/crypto_u
 644c59992a9a334ad01c5e6827481b06c96f9e5b3db5634cadeb967b40973e6c  canon/macro_equity/poly/FED_MACRO/event/markets/2026-12-18.parquet
 5ae8a276709b15d515f362caa8191cceb479d2709397f8c17ef5916f0486078a  canon/macro_equity/poly/FED_MACRO/event/trades/2026-12-18.parquet
 aa9104d6f9a15fe60c66699f7bcd22c6200d53ef9d72269e511cd26b569e864f  canon/shared_ref/cex_leadlag_dvol/BTC/2026-12-18.parquet
-a76695dc949da1b8ca24dff5249d5907c749c2b87890d11e205f76b2e86523e1  canon/shared_ref/oracle_prices/BTC/2026-12-18.parquet
+448fb7294ea616504f1b28143b348e0abb8a6c7545acdf6f54826f733c6dffd8  canon/shared_ref/oracle_prices/BTC/2026-12-18.parquet
 b7cedd3444e4f6fd21fc8bc82e91f5ebabe771e09dad5e8baa374af110c66280  canon/smart_money/poly/wallet_fills/2026-12-18.parquet

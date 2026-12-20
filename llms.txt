@@ -218,7 +218,7 @@ data/canon/
 ```
 
 - The quick archive contains six BTC tables for [21:40, 21:45) UTC on 2026-12-18. It uses the same partition layout.
-- The research archive (78.6 MiB, 82,416,649 bytes) has 15 files and seven schemas. BTC 5m `book_deltas` covers three consecutive in-play rounds in [21:30, 21:45) UTC, 1,994,830 rows with no jumps in native sequence within a market and epoch. The other five BTC tables (`markets`, `book_snapshots_1s`, `trades`, `oracle_prices`, `cex_leadlag_dvol`) cover all 288 rounds that day. The trade partition may include pre-open records. Apply the market window before counting. Outcomes may arrive after the excerpt ends.
+- The research archive (see `/v1/samples` for its size and SHA-256) has 15 files and seven schemas. BTC 5m `book_deltas` covers three consecutive in-play rounds in [21:30, 21:45) UTC, 1,994,830 rows with no jumps in native sequence within a market and epoch. The other five BTC tables (`markets`, `book_snapshots_1s`, `trades`, `oracle_prices`, `cex_leadlag_dvol`) cover all 288 rounds that day. The trade partition may include pre-open records. Apply the market window before counting. Outcomes may arrive after the excerpt ends.
 - BTC Strike and the FED_MACRO event cover the same 15 minutes of observed activity. A row in a partition does not prove it is an in-play observation. Compare each event with its own opening and closing times. Exclude out-of-session events from in-session statistics and preserve the original timestamps.
 - The independent `wallet_fills` excerpt keeps 5,000 real fills and all 21 columns. Each of the five domains contributes 1,000 fills (crypto_updown, crypto_strike, macro_equity, sports and other_event). Stratified sample counts cannot estimate market share. Stable digests replace `proxy_wallet` and `tx_hash`. A matching `trade_id` gets the same digest. Nicknames (`pseudonym`) and `markets.extra_json` are null. Do not attempt re-identification. Licensed files retain original `0x` addresses where available. Missing values remain missing.
 - Run the three examples for strict L2 verification, per-side spread and depth with wallet aggregates, and retrospective settlement joins. Report how many rows were read, used and excluded, with conflicts and gaps by UTC date. Missing columns, unsupported labels and unavailable observations are unknown, never zero.
@@ -242,6 +242,9 @@ data/canon/
 - The earliest archive dates are 2026-03-10 for markets, one-second snapshots, trades and oracle prices, 2026-04-13 for wallet fills and 2026-04-21 for millisecond deltas. The continuous product baseline is 2026-05-01. Earlier archive dates do not expand a license. The 1h and 1d Up/Down intervals start at their 2026-10-20 launch. The complimentary alignment table begins 2026-12-09. Verify actual coverage by market.
 - London (~5ms near source) and Finland record independently. From the native sequence transition, use publisher positions for reconciliation and gap detection. No manual interpolation. Daily assembly starts around 00:20 UTC. Inspect the daily quality_manifest when available. GET /v1/quality reports publication and known gaps. GET /v1/coverage shows published dates. A file on disk cannot prove an uninterrupted stream.
 - For the applicable short Chainlink Up/Down series, the rule before 2026-09-10 01:28 UTC used the whole-second observation, with `final >= strike` assigned to UP. The later regime uses 60s TWAP. For 1h, 1d and Strike read `oracle_source`, `settlement_regime`, `tie_rule` and `twap_window_sec` per market. Distinguish Binance and Chainlink. A fallback feed, a carried quote or a partial window cannot substitute for the official source. Use observed durations for a time-weighted check. UMA events distinguish closedTime from resolvedTime. Never impose a crypto price rule on event markets.
+- For `POLYBOLT_CHAINLINK_TWAP60`, check the market's declared source and 60s window. Match `oracle_prices.source = POLYBOLT_CHAINLINK` on `coin` and `ts_s * 1000 = open_ts_ms` or `close_ts_ms`. Compare the supplied `twap_60s` against `price_to_beat` or `settlement_price` respectively. Use the exact boundary second, never the previous second or an average of spot samples. Require `is_carried_forward = false`. Spot and TWAP can arrive separately. A missing side and the corresponding spread stay null.
+- The 2026-12-18 BTC file has 86,400 native seconds with both observations. All 288 opens and 287 comparable closes match within `max(1e-12, abs(official) * 1e-12)`. The last close falls at 00:00 UTC on December 19, outside the sample. A reconnect can deliver older observations later. Use `recv_ts_ns` to limit what a replay can see and `resolved_ts_ms` for outcome labels.
+- `RTDS_CHAINLINK` identifies the earlier Chainlink feed. `RTDS_CRYPTO_PRICES` is a separate market price. `BINANCE_VISION_1M_FALLBACK` is a minute reference and `BINANCE_INDEX_CB_FALLBACK` is an exchange reference. These secondary references cannot verify Chainlink settlement. Around 2026-11-30 13:48 to 2026-12-14 08:52 UTC and during later interruptions, check `source` row by row. See [daily coverage](https://millibook.com/en/quality#oracle-coverage).
 
 ## 6. Licensed downloads and recovery
 
@@ -449,18 +452,18 @@ domain venue coin ts_s exchange_ts_ms recv_ts_ns spot_or_oracle_price full_accur
 - `ts_s` · `int64` · Unix s · UTC second bucket · Quarantine if required for this row
 - `exchange_ts_ms` · `int64` · Unix ms · Source event timestamp · No reference value
 - `recv_ts_ns` · `int64` · Unix ns · Recorder receipt time · Quarantine if required for this row
-- `spot_or_oracle_price` · `float64` · quote · Per-second external reference price · No reference value
-- `full_accuracy_value` · `string` · text · Source integer stored as text · No reference value
-- `raw_scale_decimals` · `uint8` · integer · Decimal places for the integer · No reference value
-- `twap_60s` · `float64` · quote · 60-second average of the reference feed · No reference value
-- `twap_30s` · `float64` · quote · 30-second average of the reference feed · No reference value
-- `twap_vs_spot_bps` · `float64` · bps · Average deviation from spot · No reference value
+- `spot_or_oracle_price` · `float64` · quote · Per-second external reference price · No spot observation for this second
+- `full_accuracy_value` · `string` · text · Original price text, which can include a decimal point · No reference value
+- `raw_scale_decimals` · `uint8` · integer · Decimal scale for an integer price. Zero means parse the text as supplied · No reference value
+- `twap_60s` · `float64` · quote · 60-second reference. POLYBOLT_CHAINLINK carries the official TWAP for that second · No value this second. Do not forward-fill
+- `twap_30s` · `float64` · quote · 30-second reference when available. No estimate for missing native observations · No 30-second value from this source
+- `twap_vs_spot_bps` · `float64` · bps · Same-second deviation of the 60s reference from spot, in basis points · Missing spot or 60-second reference
 - `is_carried_forward` · `bool` · flag · Feed reused a previous observation · No reference value
-- `open` · `float64` · quote · Opening value of the second · No reference value
-- `high` · `float64` · quote · High for the second · No reference value
-- `low` · `float64` · quote · Low for the second · No reference value
-- `close` · `float64` · quote · Closing value of the second · No reference value
-- `source` · `string` · text · Actual reference feed. FALLBACK denotes a secondary source · No reference value
+- `open` · `float64` · quote · Opening value of the second · No spot observation for this second
+- `high` · `float64` · quote · High for the second · No spot observation for this second
+- `low` · `float64` · quote · Low for the second · No spot observation for this second
+- `close` · `float64` · quote · Closing value of the second · No spot observation for this second
+- `source` · `string` · text · Source of the row. FALLBACK is a secondary price, unsuitable for official settlement checks · No reference value
 
 ### cex_leadlag_dvol | Complimentary alignment reference · from 2026-12-09
 

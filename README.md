@@ -23,7 +23,7 @@ python3 examples/03_duckdb_settlement_join.py
 |---|---|
 | 01 · L2 replay | 1,994,830 events in three market partitions. A previous-size conflict invalidates the book until a fresh anchor. Compare snapshot, level and quote checks separately. |
 | 02 · Depth and spread | Usable versus observed seconds by outcome, spread in cents and depth in shares. A separate aggregation groups wallet fills by their native domain. |
-| 03 · Settlement | 288 resolved markets. Compare the final 60 seconds of reference observations with the declared settlement rule. A fallback feed cannot establish the official label. |
+| 03 · Settlement | Check the 60s Chainlink TWAP at the exact opening and closing seconds. The daily file covers 288 opens and 287 closes. The last close needs the first observation of the next UTC day. |
 
 ## Two public archives
 
@@ -34,12 +34,14 @@ python3 examples/03_duckdb_settlement_join.py
 
 The research package includes all five lighter BTC tables for the day. The millisecond BTC book and the four tables per Strike and event segment cover 21:30–21:45. The 5,000-row wallet sample retains all 21 fields and includes 1,000 fills per domain (crypto_updown, crypto_strike, macro_equity, sports and other_event). The sample proportions do not measure market share. Addresses and transaction identifiers are hashed consistently. Nicknames and extended market JSON are null.
 
+The December 18 `oracle_prices` file contains 86,400 native Chainlink seconds with both spot and 60s TWAP. Example 03 joins on `ts_s * 1000 = close_ts_ms`. Gate replay by `recv_ts_ns` and use outcomes only after resolution. See [sources and transition dates](https://millibook.com/en/quality#oracle-coverage).
+
 ```sh
 python3 cli/try_free_sample.py --lang en --pack quick --extract preview
 python3 cli/try_free_sample.py --lang en --pack all --extract research
 ```
 
-[Quick ZIP · 13.19 MiB](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218/btc5m-quick-212e9dc529d4-20261218.zip) · [Research ZIP · 78.60 MiB](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218/millibook-all-domains-sample-c3de3e118570-20261218.zip) · [SHA-256 checksums](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218/SHA256SUMS.txt)
+[Quick ZIP · 13.21 MiB](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-chainlink/btc5m-quick-2efa20c51200-20261218.zip) · [Research ZIP · 84.92 MiB](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-chainlink/millibook-all-domains-sample-720669552960-20261218.zip) · [SHA-256 checksums](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-chainlink/SHA256SUMS.txt)
 
 The current CLI tries the official service first and falls back to GitHub if the catalog or download fails. Use `--source direct` for the official service or `--source github` for the mirror. It checks size and SHA-256 before extraction and rejects conflicting versions.
 

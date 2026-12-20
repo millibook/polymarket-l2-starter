@@ -26,9 +26,9 @@ SAMPLE_BASE = "https://samples.millibook.com"
 # This versioned mirror remains usable if the official catalog cannot be reached.
 DEFAULT_GITHUB_BASE = (
     "https://github.com/millibook/polymarket-l2-starter/releases/"
-    "download/samples-20261218"
+    "download/samples-20261218-chainlink"
 )
-DEFAULT_CATALOG_SHA256 = "2b8e16e3ac55db5391e8ef3d850d2527116db18828735ea011a7583f9275058b"
+DEFAULT_CATALOG_SHA256 = "b1a36836d3a90a8ca4b34ecd925301e58d5846b0794fa481dac4cc066c9f7a2f"
 DEFAULT_API_BASE = "https://api.millibook.com"
 
 

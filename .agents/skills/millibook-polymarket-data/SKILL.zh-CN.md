@@ -220,7 +220,7 @@ data/canon/
 ```
 
 - 极速包包含 2026-12-18 UTC 21:40 至 21:45 一场 BTC 5m，六张表采用同一分区结构。
-- 开发包（78.6 MiB，共 82,416,649 字节）含 15 份 Parquet 和七类表。BTC 5m 的 `book_deltas` 取 UTC 21:30 至 21:45 连续三场，1,994,830 行，同市场同 epoch 内原生序号无跳号。`markets`、`book_snapshots_1s`、`trades`、`oracle_prices`、`cex_leadlag_dvol` 五表覆盖全天 288 场。成交分区可能含开盘前的记录，统计前要过滤场次窗口。结算标签可能在切片结束后才发布。
+- 开发包（大小和 SHA-256 见 `/v1/samples`）含 15 份 Parquet 和七类表。BTC 5m 的 `book_deltas` 取 UTC 21:30 至 21:45 连续三场，1,994,830 行，同市场同 epoch 内原生序号无跳号。`markets`、`book_snapshots_1s`、`trades`、`oracle_prices`、`cex_leadlag_dvol` 五表覆盖全天 288 场。成交分区可能含开盘前的记录，统计前要过滤场次窗口。结算标签可能在切片结束后才发布。
 - BTC 价格阶梯与 FED_MACRO 事件选取同一 15 分钟的实际活动。按每场的开盘和收盘时间筛选，盘外事件另计，保留原始时间戳。
 - 钱包 `wallet_fills` 独立抽样 5,000 条，保留 21 列。按五个赛道分层抽样，crypto_updown、crypto_strike、macro_equity、sports、other_event 各 1,000 条。分层抽样的行数占比不能代表全站占比。`proxy_wallet` 和 `tx_hash` 使用稳定摘要，与交易哈希同值的 `trade_id` 同步替换。`pseudonym` 昵称和 `markets.extra_json` 留空。禁止尝试还原身份。正式库保留来源提供的原始 `0x` 地址，来源缺失时仍为空。
 - 三个示例分别核验 L2 回放、两侧点差与深度和钱包分类、结算与 60 秒参考。按 UTC 日报告总行数、实际纳入统计的行数、跳过原因和已知缺口。缺列、未知标签和未观测数据不得补零。
@@ -244,6 +244,9 @@ data/canon/
 - 市场、秒级盘口、逐笔成交与参考价最早始于 2026-03-10，钱包交割始于 2026-04-13，毫秒增量始于 2026-04-21。套餐连续录制基线为 2026-05-01，早期归档不改变授权。涨跌盘 1h、1d 从 2026-10-20 官方开盘起收录。跨所附赠参考从 2026-12-09 开始。实际覆盖按市场查询。
 - 英国伦敦近源主采（~5ms）与芬兰异地独立备采。启用原生序号后用双源位置去重、补缺和断号检测。零人工插值。每日约 00:20 UTC 开始合表。结合可用的每日 quality_manifest、GET /v1/quality 发布及缺口说明、GET /v1/coverage 文件日期核查。文件存在不保证逐事件连续。
 - 适用的短周期 Chainlink 涨跌盘在 2026-09-10 01:28 UTC 前取整秒瞬时价，`final >= strike` 判 UP，随后使用 60s TWAP。1h、1d 和 Strike 逐场读 `oracle_source`、`settlement_regime`、`tie_rule`、`twap_window_sec`，区分 Binance 与 Chainlink。备用源、沿用值或不足整窗的数据不能替代官方结算源。时间加权按实际持续时间复核。UMA 事件严格区分 closedTime 和 resolvedTime，不套用加密涨跌规则。
+- 对 `POLYBOLT_CHAINLINK_TWAP60`，先核对该场价格来源和 60 秒窗口。只用 `oracle_prices` 中 `source = POLYBOLT_CHAINLINK` 且 `is_carried_forward = false` 的记录，按 `coin` 与 `ts_s * 1000 = open_ts_ms` 或 `close_ts_ms` 关联。用该秒的 `twap_60s` 分别复核 `price_to_beat` 和 `settlement_price`。不向前取一秒，不用现价的算术均值替代。现价与均价只到一侧时，另一侧和价差均留空。
+- 2026-12-18 的 BTC 样本包含 86,400 秒原生现价与同秒 TWAP。288 个开盘价和 287 个可比收盘价都在 `max(1e-12, abs(官方值) * 1e-12)` 容差内吻合。末场于次日 UTC 00:00 收盘，超出样本。重连时可能收到更早的观测，回放按 `recv_ts_ns` 判断何时可见，结果标签按 `resolved_ts_ms` 使用。
+- `RTDS_CHAINLINK` 为早期 Chainlink 源，`RTDS_CRYPTO_PRICES` 为独立加密行情。`BINANCE_VISION_1M_FALLBACK` 是分钟参考，`BINANCE_INDEX_CB_FALLBACK` 是交易所参考价。备用参考不能复核 Chainlink 结算。2026-11-30 13:48 至 2026-12-14 08:52 UTC 前后的切换期以及后续中断时段，按行查看 `source` 和[逐日覆盖](https://millibook.com/quality#oracle-coverage)。
 
 ## 6. 付费同步与恢复
 
