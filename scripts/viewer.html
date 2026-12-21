@@ -1,40 +1,126 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Millibook · BTC 5m replay</title>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-STYLE_DIGEST'; script-src 'sha256-SCRIPT_DIGEST'; base-uri 'none'; form-action 'none'">
+<title>BTC 5m · 盘前与开盘回放 | Millibook</title>
 <style>
-*{box-sizing:border-box}
-body{background:#f3f8f6;color:#153d35;font:16px/1.6 system-ui,sans-serif;margin:0;padding:7vw}
-main{max-width:930px;margin:auto;background:white;border:1px solid #cbdcd6;border-radius:18px;padding:clamp(20px,4vw,50px)}
-b{letter-spacing:.08em}h1{font-weight:550;letter-spacing:-.04em;line-height:1.2}
-p{color:#526861}output{font:14px monospace}canvas{display:block;width:100%;height:240px}
-div{display:flex;align-items:center;gap:18px}input{min-width:0;flex:1;width:100%;accent-color:#007c59}
-button{white-space:nowrap;background:#00684d;color:white;border:0;border-radius:8px;padding:12px 20px}
+*{box-sizing:border-box}body{background:#10171d;color:#e4edf3;font:14px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums;margin:0}
+main{margin:auto;padding:25px 20px;max-width:1130px}header,nav,.bar,.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}header,.bar{justify-content:space-between}
+strong{font-size:20px;letter-spacing:-.6px}strong i{display:inline-block;background:#51deba;width:11px;height:15px;margin-right:9px;transform:skewX(-12deg)}
+small,p,.muted{color:#a3b5c4;font-size:13px}p{margin:9px 0 0}h1{margin:22px 0 4px;font-size:26px;line-height:1.35}h2{font-size:18px;margin:0}
+button,select{background:#202f3b;color:#e6eff6;border:1px solid #364755;border-radius:8px;font:inherit;cursor:pointer;padding:8px 14px}
+button:hover,select:focus{border-color:#67dfbe}button[aria-pressed=true],#play{color:#09271e;background:#64e3c2;border-color:transparent}
+nav{gap:5px;margin:15px 0}.card{background:#17222c;border:1px solid #2b3a46;border-radius:14px;padding:18px;margin-top:14px;min-width:0}
+#clock{font-size:20px}#phase{margin-left:10px;color:#77edce}canvas{width:100%;height:170px;display:block;margin-top:13px}
+#scrub{display:block;accent-color:#6adfbd;margin:10px 0;width:100%}.bar small{line-height:1.8}.actions{margin-top:15px}.actions span{margin-left:auto}
+.books{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.bid{color:#68e4be}.ask{color:#ff9589}
+.levels{margin-top:13px;max-height:590px;overflow:auto;scrollbar-color:#445c6d #18262f}table{width:100%;border-spacing:0;table-layout:fixed;font-size:13px;text-align:right}
+th,td{padding:4px 9px;overflow-wrap:anywhere}th{color:#a5b9c7;font-size:12px;position:sticky;top:0;background:#17222c;text-align:right;z-index:1}
+td:nth-child(3),th:nth-child(3){border-left:2px solid #17222c;text-align:left}td:nth-child(odd){text-align:left}
+td:first-child,td:last-child{width:30%}tr:nth-child(even){background:#1d2b36}td{position:relative}td svg{position:absolute;inset:0;width:100%;height:100%}
+#tip{margin-top:12px}footer{max-width:96%;padding:6px 1px 16px}.label{color:#83a9ff}
+@media(max-width:720px){main{padding:14px 10px}.books{grid-template-columns:minmax(0,1fr);gap:0}.card{padding:13px}button,select{font-size:13px;padding:7px 9px}
+h1{font-size:21px}td,th{padding:4px;font-size:12px}.actions span{margin:0}canvas{height:128px}#clock{font-size:17px}}
 </style></head>
-<body><main><b>MILLIBOOK / PARQUET V2.0</b><h1>BTC 5m · UP</h1>
-<p>Shares across up to 30 levels. Green bids and blue asks. Gaps remain empty.<br>逐秒回放 UP 盘口。绿色代表买方，蓝色代表卖方，数量按最多 30 档累加。</p>
-<output></output><canvas aria-label="Top 30 cumulative shares"></canvas>
-<div><button>Play</button><input aria-label="UTC position" type="range" min="0" value="0"></div>
-<p>Drag or use the arrow keys to inspect observed seconds.<br>拖动滑块或用方向键查看任意一秒。按播放按钮以十倍速回放。</p></main>
+<body><main>
+<header><strong><i></i>Millibook</strong><small>2026-12-18 · UTC　/　离线回放 Offline</small></header>
+<h1>BTC 5m　开盘前后 8 分钟</h1>
+<p>选择一场，拖动时间轴观察 UP 和 DOWN 的真实订单簿。每秒一帧，来自全深度事件回放。</p>
+<div class="bar"><nav aria-label="选择开盘时间" id="rounds"></nav><span id="size" class="muted"></span></div>
+<section class="card">
+<div class="bar"><div><b id="clock"></b><span id="phase"></span></div><div><span class="bid">● UP 买一</span>　<span class="label">● DOWN 买一</span></div></div>
+<canvas id="chart" role="img" aria-label="两个方向的买一报价，阴影为盘前预热"></canvas>
+<input id="scrub" type="range" min="-180" max="299" value="0" aria-label="距开盘秒数">
+<div class="bar"><small>T−180s　预热</small><small>T=0　开盘</small><small>T+299s</small></div>
+<div class="actions"><button id="play">播放</button><button id="prev">−1s</button><button id="next">+1s</button>
+<button id="home">回到开盘</button><select id="speed" aria-label="播放速度"><option value="1">1×</option><option selected value="5">5×</option><option value="15">15×</option></select>
+<span>档位 <select id="depth" aria-label="展示档位"><option>5</option><option selected>10</option><option>30</option><option value="10000">全部</option></select></span></div>
+<p id="tip"></p></section>
+<div class="books"><section class="card" id="up"></section><section class="card" id="down"></section></div>
+<footer><p>价格为每份报价，数量单位为份。下方色条显示同方向各档数量占该方向可见最大档位的比例。未到首张完整快照时不展示深度。</p>
+<p>Exchange clock · Each frame includes events strictly before its timestamp. The shaded area is the 180s warm-up. Check receive times before replaying a decision.</p>
+<p>按交易所时间重放。盘中统计用 open_ts_ms ≤ exchange_ts_ms &lt; close_ts_ms。原始字段对照见 data/level_changes.csv。</p></footer>
+</main>
 <script>
-const rows=REPLAY_DATA;
-const canvas=document.querySelector('canvas'),slider=document.querySelector('input'),button=document.querySelector('button');
-slider.max=rows.length-1;
-const max=rows.reduce((m,r)=>Math.max(m,r[1],r[2]),1),start=rows[0][0],duration=rows[rows.length-1][0]-start||1;
-function draw(){
-  const w=canvas.width=canvas.clientWidth*2,h=canvas.height=canvas.clientHeight*2,ctx=canvas.getContext('2d');
-  const i=Number(slider.value),r=rows[i],x=row=>w*(row[0]-start)/duration;
-  document.querySelector('output').textContent=new Date(r[0]*1000).toISOString().slice(0,19).replace('T',' ')+' UTC · Bid '+r[1]+' · Ask '+r[2];
-  for(const side of [1,2]){
-    ctx.lineWidth=2;ctx.strokeStyle=side===1?'#00835d':'#637fc2';ctx.beginPath();
-    rows.forEach((v,k)=>{const y=h-18-(h-50)*v[side]/max;
-      if(!k||v[0]-rows[k-1][0]>1)ctx.moveTo(x(v),y);else ctx.lineTo(x(v),y)});
-    ctx.stroke();
+"use strict";
+const rounds=REPLAY_DATA;
+const el=id=>document.getElementById(id);
+const time=t=>new Date(t*1000).toISOString().slice(11,19);
+const element=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
+let round=rounds[0],timer=null;
+const fmt=new Intl.NumberFormat("en",{maximumFractionDigits:4});
+function book(id,data){
+ const panel=el(id),head=element("div",null,"bar"),side=id.toUpperCase();
+ head.append(element("h2",side),element("small",data?"买 "+data[0].length+" 档　卖 "+data[1].length+" 档":"等待快照"));
+ panel.replaceChildren(head);
+ if(!data){panel.append(element("p","尚无完整快照，首个锚点前不推算数量。"));return}
+ const [bids,asks]=data.map(rows=>rows.slice(0,+el("depth").value));
+ const max=Math.max(1,...bids.concat(asks).map(pair=>pair[1]));
+ const scroll=element("div",null,"levels"),table=element("table"),tr=table.createTHead().insertRow();
+ for(const title of ["数量","买价","卖价","数量"])tr.append(element("th",title));
+ const tbody=table.createTBody(),ns="http://www.w3.org/2000/svg";
+ for(let i=0;i<Math.max(bids.length,asks.length);i++){
+  const row=tbody.insertRow();
+  for(const [pair,bid] of [[bids[i],true],[asks[i],false]]){
+   const a=row.insertCell(),b=row.insertCell(),p=bid?b:a,q=bid?a:b;
+   p.className=bid?"bid":"ask";p.textContent=pair?pair[0].toFixed(3):"—";q.textContent=pair?fmt.format(pair[1]):"—";
+   if(pair){
+    q.title=String(pair[1]);
+    const svg=document.createElementNS(ns,"svg"),bar=document.createElementNS(ns,"rect");
+    const pct=pair[1]*100/max;
+    bar.setAttribute("width",pct+"%");bar.setAttribute("height","100%");
+    bar.setAttribute("x",(bid?100-pct:0)+"%");bar.setAttribute("fill",bid?"#53dcac":"#ff9589");bar.setAttribute("opacity","0.14");
+    svg.append(bar);q.append(svg);
+   }
   }
-  ctx.fillStyle='#123a31';ctx.fillRect(x(r),0,2,h);
+ }
+ scroll.append(table);panel.append(scroll);
 }
-let timer;function stop(){clearInterval(timer);timer=null;button.textContent='Play'}
-button.onclick=()=>{if(timer)return stop();if(+slider.value===rows.length-1)slider.value=0;
-  button.textContent='Pause';timer=setInterval(()=>{slider.value=+slider.value+1;draw();if(+slider.value===rows.length-1)stop()},100)};
-slider.oninput=()=>{stop();draw()};window.onresize=draw;draw();
+function draw(i){
+ const c=el("chart"),r=c.getBoundingClientRect(),d=window.devicePixelRatio||1,w=r.width,h=r.height;
+ c.width=w*d;c.height=h*d;
+ const ctx=c.getContext("2d");ctx.scale(d,d);
+ const x=n=>n/479*(w-36)+32,y=v=>(h-24)*(1-v)+13;
+ ctx.fillStyle="#23333f";ctx.fillRect(32,0,x(180)-32,h);
+ for(const v of [0,.25,.5,.75,1]){
+  ctx.fillStyle="#90aabd";ctx.fillText(v.toFixed(2),0,y(v)+3);
+  ctx.fillStyle="#354854";ctx.fillRect(32,y(v),w-36,1)
+ }
+ for(const side of [0,1]){
+  ctx.beginPath();ctx.strokeStyle=side?"#83a9ff":"#68e4be";ctx.lineWidth=1.6;
+  let linked=false;
+  round.frames.forEach((pair,k)=>{const b=pair[side]?.[0]?.[0]?.[0];if(b==null){linked=false;return}
+   if(linked)ctx.lineTo(x(k),y(b));else ctx.moveTo(x(k),y(b));linked=true});
+  ctx.stroke()
+ }
+ ctx.fillStyle="#829aab";ctx.fillRect(x(180),0,1,h);
+ ctx.fillStyle="#f3f7ff";ctx.fillRect(x(i),0,2,h)
+}
+function render(){
+ const t=+el("scrub").value,i=t+180;
+ el("clock").textContent=time(round.start+t)+" UTC";
+ el("phase").textContent=t===0?"T=0 开盘":(t<0?"预热 T":"盘中 T+")+t+"s";
+ el("size").textContent=round.events.toLocaleString("en")+" 条事件 · 原生序号连续";
+ el("tip").textContent="仅使用帧时刻以前的交易所事件。本场有 "+round.late+" 条盘前消息在开盘后才收到，模拟时请按接收时间过滤。";
+ book("up",round.frames[i][0]);book("down",round.frames[i][1]);draw(i)
+}
+function stop(){clearInterval(timer);timer=null;el("play").textContent="播放"}
+function seek(t){el("scrub").value=t;render()}
+function play(){
+ stop();if(+el("scrub").value>=299)seek(-180);
+ el("play").textContent="暂停";
+ timer=setInterval(()=>{seek(+el("scrub").value+1);if(+el("scrub").value>=299)stop()},1000/+el("speed").value)
+}
+rounds.forEach(r=>{
+ const b=element("button",time(r.start).slice(0,5)+" UTC");
+ b.setAttribute("aria-pressed",String(r===round));
+ b.onclick=()=>{stop();round=r;for(const n of el("rounds").children)n.setAttribute("aria-pressed",String(b===n));seek(0)};
+ el("rounds").append(b)
+});
+el("scrub").oninput=render;el("depth").onchange=render;el("play").onclick=()=>timer?stop():play();
+el("speed").onchange=()=>{if(timer)play()};
+el("prev").onclick=()=>{stop();seek(+el("scrub").value-1)};
+el("next").onclick=()=>{stop();seek(+el("scrub").value+1)};
+el("home").onclick=()=>{stop();seek(0)};
+window.onresize=render;render()
 </script></body></html>

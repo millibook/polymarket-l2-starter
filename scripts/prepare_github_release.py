@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import shutil
 import sys
 import tempfile
@@ -15,11 +14,11 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 from check_public_safety import (
-    ROOT,
     DATA,
-    UTC_DATE,
     LIMIT,
+    ROOT,
     SECTORS,
+    UTC_DATE,
     Unsafe,
     check_parquet,
     check_tree,
@@ -29,39 +28,81 @@ from check_public_safety import (
 )
 
 MIB = 1 << 20
-PREFIX = {"quick": "btc5m-quick", "all": "millibook-all-domains-sample"}
-SKILL = ".agents/skills/millibook-polymarket-data/"
-EXAMPLES = [
-    "examples/" + name
-    for name in (
-        "01_reconstruct_l2_book.py",
-        "02_depth_and_spread_profile.py",
-        "03_duckdb_settlement_join.py",
-        "sample_paths.py",
-    )
-]
-COMMON = ["LICENSE", "DATA.md", "requirements.txt", *EXAMPLES]
-INCLUDED = [
-    *COMMON,
-    "README.md",
-    "README.zh-CN.md",
-    "cli/quant_sync.py",
-    "cli/try_free_sample.py",
-    "llms.txt",
-    SKILL + "SKILL.md",
-    SKILL + "SKILL.zh-CN.md",
-]
-QUICK = """# Millibook · BTC 5m
+PREFIX = {
+    "lite": "millibook-lite-btc5m",
+    "pro": "millibook-pro-btc5m",
+    "smart_money": "millibook-smart-money",
+    "preopen": "millibook-preopen-btc-eth-5m",
+    "all": "millibook-all-domains-sample",
+}
+EXAMPLES = {
+    "lite": ["02_depth_and_spread_profile", "03_duckdb_settlement_join"],
+    "pro": [
+        "01_reconstruct_l2_book",
+        "02_depth_and_spread_profile",
+        "03_duckdb_settlement_join",
+    ],
+    "smart_money": ["04_wallet_activity"],
+    "preopen": ["05_preopen_replay"],
+}
+EXAMPLES["all"] = EXAMPLES["pro"] + EXAMPLES["smart_money"] + EXAMPLES["preopen"]
+NOTES = {
+    "lite": (
+        "Lite · BTC 5m, 288 markets, 172,800 two-sided rows, 630,433 trades and two 86,400-row references. "
+        "Includes native Chainlink spot and 60-second TWAP.\n\n全天 288 场、双向秒级快照、成交、预言机及 CEX 参考。"
+    ),
+    "pro": (
+        "Pro · Three BTC 5m rounds from 21:30 through 21:45. Open start.html offline or run the strict replay. "
+        "The oracle excerpt includes the final closing second.\n\n三场含盘前预热，双击 start.html 离线看盘。"
+    ),
+    "smart_money": (
+        "Wallet fills · 5,000 de-identified rows, 21 columns, 1,000 per domain. "
+        "Group by domain and hashed wallet.\n\n钱包和交易标识已脱敏。分层样本不代表全站成交占比。"
+    ),
+    "preopen": (
+        "Pre-open · BTC and ETH 5m, 21:00–22:00 UTC. Four tables, 24 markets, 48 native anchors. "
+        "Replay T-100s through T-1s using event_index, applied and apply_ns.\n\n"
+        "原生双侧锚点、事件、秒级前十档和市场表。按接收生效时间逐秒核对 4,800 份快照。"
+    ),
+    "all": (
+        "All · The complete BTC day, three warmed L2 rounds, BTC Strike and FED excerpts, "
+        "the 5,000 fills and all 24 pre-open markets. Open start.html offline.\n\n"
+        "合集含全天 BTC、三场预热、目标价与宏观市场、钱包样本和全部盘前四表。双击 start.html 回放。"
+    ),
+}
+WARM = """
+## L2 · 盘前预热
 
-Open start.html locally. The slider reads the actual UP book at each UTC second.
-No server, account, browser extension or network connection is required.
-The six data files under data/canon cover one round. Run the three Python examples
-after installing requirements.txt in a virtual environment. See DATA.md for timing,
-limitations, the separate research archive and data terms.
+Read each market from `[open_ts_ms - 180_000, close_ts_ms)`. Start each outcome at its first
+pre-open `SNAPSHOT`. Apply `DELTA` as an absolute replacement after checking the old size.
+At T=0 both outcomes have 99 bid plus ask levels per outcome. For in-play statistics use
+`open_ts_ms <= exchange_ts_ms < close_ts_ms`. A simulation must also gate observations by `recv_ts_ns`.
+Four earlier exchange events arrived after the open. See DATA.md for quote differences.
 
-双击 start.html 即可离线拖动回放，无需联网。data/canon 内为同一场次的六张表。
-安装 requirements.txt 后可运行 examples 下的三个示例。钱包交割仅在全维度研发包中提供。
+逐场从开盘前 180 秒开始读，在 `exchange_ts_ms < open_ts_ms` 的首张完整 `SNAPSHOT` 建簿。
+保留最初 520 条无锚点事件，不能从它们推算档位。以原生序号推进到开盘，两个方向各有 99 个买卖档位。
+盘中统计只取 `open_ts_ms <= exchange_ts_ms < close_ts_ms`。按接收时间模拟时，禁止提前使用迟到消息。
+
+`data/level_changes.csv` identifies the 828 pre-open and 1,106 in-play corrections to
+`prev_size` and `delta_size`. It records their prior values and evidence.
+No snapshot, price, absolute size or native sequence number was synthesized.
+对照表给出两列修正前后的数值。开盘前依据连续原生盘前流，开盘后只修正原始删除记录中写成零的前值及差量。
 """
+
+
+def readme(kind):
+    commands = "\n".join("python3 examples/" + name + ".py" for name in EXAMPLES[kind])
+    return (
+        f"# Millibook · {UTC_DATE} UTC\n\n"
+        + NOTES[kind]
+        + "\n\n## Run locally · 在解压目录运行\n\nPython 3.11+\n\n\x60\x60\x60sh\n"
+        "python3 -m venv .venv\n. .venv/bin/activate\npython3 -m pip install -r requirements.txt\n"
+        + commands
+        + "\n\x60\x60\x60\n\n"
+        "The sample is under data/canon. Check data/SHA256SUMS.txt from inside data. "
+        "DATA.md describes the entire sample family.\n\n样本与正式分区同路径，示例只读取本地文件。"
+        + (WARM if kind in ("pro", "all") else "\n")
+    )
 
 
 def write_checks(directory, files):
@@ -71,64 +112,116 @@ def write_checks(directory, files):
     (directory / "SHA256SUMS.txt").write_text(checks, encoding="utf-8")
 
 
-def quick_sample(directory):
-    """Last complete in-play BTC round in the reviewed millisecond slice."""
-    subset = {
-        rel: key
-        for rel, key in paths().items()
-        if rel.startswith(("canon/" + SECTORS[0] + "/", "canon/shared_ref/"))
-    }
-    book = next(DATA / path for path, kind in subset.items() if kind == "book_deltas")
-    last = pc.max(pq.read_table(book, columns=["exchange_ts_ms"])[0]).as_py()
-    begin = last - last % 300000
-    end = begin + 300000
-    mpath = next(DATA / path for path, kind in subset.items() if kind == "markets")
-    market = pq.read_table(
-        mpath, filters=[("open_ts_ms", "=", begin), ("close_ts_ms", "=", end)]
-    )
-    if len(market) != 1 or market["resolved_ts_ms"].null_count:
-        raise Unsafe("round is not resolved")
-    rows = []
-    for rel, kind in subset.items():
-        target = directory / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if kind == "markets":
-            selected = market
-        else:
-            unit = "exchange_ts_ms" if kind in {"trades", "book_deltas"} else "ts_s"
-            divisor = 1 if unit == "exchange_ts_ms" else 1000
-            filters = [(unit, ">=", begin // divisor), (unit, "<", end // divisor)]
-            if "shared_ref" not in rel:
-                filters.append(("market_id", "=", market["market_id"][0].as_py()))
-            selected = pq.read_table(DATA / rel, filters=filters, use_threads=False)
-        if kind == "book_snapshots_1s":
-            rows = sorted(
-                (
-                    r["ts_s"],
-                    *[round(sum(r[k][:30])) for k in ("bid_sizes", "ask_sizes")],
-                )
-                for r in selected.select(
-                    ["ts_s", "token_side", "bid_sizes", "ask_sizes"]
-                ).to_pylist()
-                if r["token_side"] == "UP"
-            )
-        pq.write_table(
-            selected,
-            target,
-            compression="zstd",
-            compression_level=10,
-            row_group_size=262144,
-        )
-        check_parquet(target, kind)
-    if len(subset) != 6 or [r[0] for r in rows] != list(
-        range(begin // 1000, end // 1000)
-    ):
-        raise Unsafe("incomplete replay")
-    write_checks(directory, directory.rglob("*.parquet"))
+def viewer():
+    import base64
+    import hashlib
+    import runpy
+
+    replay = runpy.run_path(str(ROOT / "examples/01_reconstruct_l2_book.py"))
+    _, rounds = replay["warm_replay"](DATA, collect_frames=True)
     template = (ROOT / "scripts/viewer.html").read_text(encoding="utf-8")
     if template.count("REPLAY_DATA") != 1:
         raise Unsafe("offline template")
-    return template.replace("REPLAY_DATA", json.dumps(rows, separators=(",", ":")))
+    html = template.replace(
+        "REPLAY_DATA", json.dumps(rounds, separators=(",", ":"), allow_nan=False)
+    )
+    for tag in ("style", "script"):
+        body = html.split("<" + tag + ">")[1].split("</" + tag + ">")[0]
+        value = base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()
+        html = html.replace(tag.upper() + "_DIGEST", value)
+    return html
+
+
+def pro_slice(source, table, markets):
+    lo, hi = 1797629400000, 1797630300000
+    if table == "markets":
+        return markets
+    if table == "trades":
+        t = pq.read_table(
+            source, filters=[("exchange_ts_ms", ">=", lo), ("exchange_ts_ms", "<", hi)]
+        )
+        pos = pc.index_in(t["market_id"], value_set=markets["market_id"])
+        return t.filter(
+            pc.and_(
+                pc.greater_equal(
+                    t["exchange_ts_ms"], pc.take(markets["open_ts_ms"], pos)
+                ),
+                pc.less(t["exchange_ts_ms"], pc.take(markets["close_ts_ms"], pos)),
+            )
+        )
+    filters = [
+        ("ts_s", ">=", lo // 1000),
+        ("ts_s", "<=" if table == "oracle_prices" else "<", hi // 1000),
+    ]
+    if table == "book_snapshots_1s":
+        filters.append(("market_id", "in", markets["market_id"].to_pylist()))
+    return pq.read_table(source, filters=filters)
+
+
+def select_data(kind, folder):
+    """Materialize partitions independently. Change encoding only, never mutate the source."""
+    partitions = paths()
+    markt = next(
+        DATA / p
+        for p in partitions
+        if p.startswith("canon/" + SECTORS[0] + "/markets/")
+    )
+    markets = pq.read_table(
+        markt,
+        filters=[
+            ("open_ts_ms", ">=", 1797629400000),
+            ("open_ts_ms", "<", 1797630300000),
+        ],
+    )
+    if len(markets) != 3:
+        raise Unsafe("missing BTC opening")
+    for rel, table in partitions.items():
+        src, target = DATA / rel, folder / rel
+        btc = rel.startswith(("canon/" + SECTORS[0] + "/", "canon/shared_ref/"))
+        include = {
+            "lite": btc and table != "book_deltas",
+            "pro": btc,
+            "smart_money": table == "wallet_fills",
+            "preopen": rel.startswith("canon/crypto_preopen/"),
+            "all": True,
+        }
+        if not include[kind]:
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if kind == "pro" and table != "book_deltas":
+            t = pro_slice(src, table, markets)
+            pq.write_table(t, target, compression="zstd", compression_level=8)
+        elif kind == "smart_money":
+            # A small uncompressed, dictionary-free partition works with simple readers.
+            t = pq.read_table(src)
+            pq.write_table(t, target, compression="none", use_dictionary=False)
+        elif kind == "preopen" and table == "preopen_deltas":
+            # One physical row group per market allows narrow local reads.
+            t = pq.read_table(src)
+            with pq.ParquetWriter(
+                target, t.schema, compression="snappy"
+            ) as writer:
+                for mid in pc.unique(t["market_id"]).to_pylist():
+                    writer.write_table(t.filter(pc.equal(t["market_id"], mid)))
+        else:
+            shutil.copyfile(src, target)
+            continue
+        if not pq.read_schema(target).equals(pq.read_schema(src)) or not pq.read_table(
+            target
+        ).equals(t):
+            raise Unsafe("partition or schema changed during encoding")
+        check_parquet(target, table)
+    checks = list(folder.rglob("*.parquet"))
+    if (
+        len(checks)
+        != {"lite": 5, "pro": 6, "smart_money": 1, "preopen": 8, "all": 21}[kind]
+    ):
+        raise Unsafe("partition count")
+    if kind in ("pro", "all"):
+        evidence = folder / "level_changes.csv"
+        shutil.copyfile(DATA / evidence.name, evidence)
+        checks.append(evidence)
+    write_checks(folder, checks)
 
 
 def archive(dest, data, texts):
@@ -144,6 +237,10 @@ def archive(dest, data, texts):
             info.compress_type = ZIP_STORED
             with p.open("rb") as f, z.open(info, "w") as sink:
                 shutil.copyfileobj(f, sink, length=MIB)
+        if (data / "level_changes.csv").exists():
+            texts["data/level_changes.csv"] = (data / "level_changes.csv").read_text(
+                encoding="utf-8"
+            )
         texts["data/SHA256SUMS.txt"] = (data / "SHA256SUMS.txt").read_text(
             encoding="utf-8"
         )
@@ -160,7 +257,7 @@ def archive(dest, data, texts):
 
 def export(path, out, kind, limit=LIMIT):
     size = path.stat().st_size
-    if not 0 < size < LIMIT or not 0 < limit <= LIMIT:
+    if not 0 < size < (95 * MIB if kind == "all" else LIMIT) or not 0 < limit <= LIMIT:
         raise Unsafe("archive too large")
     # Explicit v1 export for small local clients. The v2 builder never splits a ZIP.
     if limit < LIMIT:
@@ -204,36 +301,21 @@ def build(out: Path):
         pending = tmp / "release"
         pending.mkdir()
         assets = []
+        html = viewer()
         for kind in PREFIX:
-            quick = kind == "quick"
-            folder = tmp / "micro" if quick else DATA
-            texts = {
-                name: (ROOT / name).read_text(encoding="utf-8")
-                for name in (COMMON if quick else INCLUDED)
-            }
-            if quick:
-                texts.update({"start.html": quick_sample(folder), "README.md": QUICK})
-            else:
-                # Keep the archive independent of its own filename and catalog hash.
-                client = "cli/try_free_sample.py"
-                texts[client], n = re.subn(
-                    r'(?m)^DEFAULT_CATALOG_SHA256 = "[0-9a-f]{64}"$',
-                    "DEFAULT_CATALOG_SHA256 = None",
-                    texts[client],
-                )
-                if n != 1:
-                    raise Unsafe("missing catalog pin")
-                for readme, caption in (
-                    ("README.md", "Release assets and checksums"),
-                    ("README.zh-CN.md", "双样本下载与校验清单"),
-                ):
-                    texts[readme], n = re.subn(
-                        r"(?m)^\[.*?\]\(https://github\.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-chainlink/btc5m-quick-.*$",
-                        f"[{caption}](https://github.com/millibook/polymarket-l2-starter/releases/tag/samples-20261218-chainlink)",
-                        texts[readme],
-                    )
-                    if n != 1:
-                        raise Unsafe("missing release links")
+            folder = tmp / kind / "data"
+            select_data(kind, folder)
+            docs = [
+                "LICENSE",
+                "DATA.md",
+                "requirements.txt",
+                "examples/sample_paths.py",
+            ]
+            docs.extend("examples/" + name + ".py" for name in EXAMPLES[kind])
+            texts = {name: (ROOT / name).read_text(encoding="utf-8") for name in docs}
+            texts["README.md"] = readme(kind)
+            if kind in ("pro", "all"):
+                texts["start.html"] = html
             target = tmp / (kind + ".zip")
             archive(target, folder, texts)
             assets.append(export(target, pending, kind))

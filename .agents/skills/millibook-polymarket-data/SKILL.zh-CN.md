@@ -195,7 +195,7 @@ description: 用 Millibook HTTP API 或 quant_sync.py 查卡并同步 Polymarket
 
 ## 2. 免费样本
 
-以下命令适用于 macOS 或 Linux 和 Python 3.11 以上版本。从空目录开始，使用前先检查脚本。开源仓自带微样本。已解压开发包时可直接在解压目录运行示例。
+以下命令适用于 macOS 或 Linux 和 Python 3.11 以上版本。从空目录开始，使用前先检查脚本。开源仓自带全套样本。已解压开发包时可直接在解压目录运行示例。
 
 ```sh
 curl -fsSLO https://millibook.com/try_free_sample.py
@@ -206,24 +206,29 @@ python3 -m venv .venv
 .venv/bin/python examples/01_reconstruct_l2_book.py
 .venv/bin/python examples/02_depth_and_spread_profile.py
 .venv/bin/python examples/03_duckdb_settlement_join.py
+.venv/bin/python examples/04_wallet_activity.py
+.venv/bin/python examples/05_preopen_replay.py
 ```
 
-标准库脚本读取 GET /v1/samples，先核对长度与 SHA-256 再解压到新目录。`--pack quick` 可双击 `start.html` 离线看盘，`--pack all` 提供四个板块。默认先走官网，已配置 GitHub Releases 时可切换到相同版本。指定已核验镜像时用 `--source github --release-base` 加公开资产基址。版本不一致、摘要错误或来源不可信时停止。样本请求不得携带卡密。
+标准库脚本读取 GET /v1/samples，先核对长度与 SHA-256 再解压到新目录。可用 `--pack lite`、`--pack pro`、`--pack smart_money`、`--pack preopen` 或 `--pack all`。`--pack quick` 是 Pro 的别名。在 Pro 或合集里双击 `start.html` 离线看盘。默认先走官网，已配置 GitHub Releases 时可切换到相同版本。指定已核验镜像时用 `--source github --release-base` 加公开资产基址。版本不一致、摘要错误或来源不可信时停止。样本请求不得携带卡密。
 
 ```text
 data/canon/
   crypto_updown/poly/BTC/5m/{markets,book_snapshots_1s,book_deltas,trades}/2026-12-18.parquet
-  crypto_strike/poly/BTC/strike/{markets,book_snapshots_1s,book_deltas,trades}/2026-12-18.parquet
-  macro_equity/poly/FED_MACRO/event/{markets,book_snapshots_1s,book_deltas,trades}/2026-12-18.parquet
+  crypto_strike/poly/BTC/strike/{markets,book_snapshots_1s,trades}/2026-12-18.parquet
+  macro_equity/poly/FED_MACRO/event/{markets,book_snapshots_1s,trades}/2026-12-18.parquet
+  crypto_preopen/poly/{BTC,ETH}/5m/{markets,preopen_anchors,preopen_deltas,preopen_1s}/2026-12-18.parquet
   smart_money/poly/wallet_fills/2026-12-18.parquet
   shared_ref/{oracle_prices,cex_leadlag_dvol}/BTC/2026-12-18.parquet
 ```
 
-- 极速包包含 2026-12-18 UTC 21:40 至 21:45 一场 BTC 5m，六张表采用同一分区结构。
-- 开发包（大小和 SHA-256 见 `/v1/samples`）含 15 份 Parquet 和七类表。BTC 5m 的 `book_deltas` 取 UTC 21:30 至 21:45 连续三场，1,994,830 行，同市场同 epoch 内原生序号无跳号。`markets`、`book_snapshots_1s`、`trades`、`oracle_prices`、`cex_leadlag_dvol` 五表覆盖全天 288 场。成交分区可能含开盘前的记录，统计前要过滤场次窗口。结算标签可能在切片结束后才发布。
+- Lite 覆盖 2026-12-18 UTC 全天 288 场 BTC 5m，含 `markets`、`book_snapshots_1s`、`trades`、`oracle_prices`、`cex_leadlag_dvol` 五张表。
+- Pro 选取 21:30、21:35、21:40 UTC 开盘的三场 BTC 5m。回放按场次读取 `[open_ts_ms - 180_000, close_ts_ms)`，每个方向在 `exchange_ts_ms < open_ts_ms` 的首张完整 `SNAPSHOT` 建簿，应用后续全部变动。常规盘中统计只保留 `open_ts_ms <= exchange_ts_ms < close_ts_ms`。
+- 共 2,110,904 行，含 116,074 行预热事件。首张锚点前 520 行保留但不建簿。`data/level_changes.csv` 逐项记录 828 条盘前事件和 1,106 条删除记录的前值与差量修正。严格回放前值零冲突，同市场同 epoch 原生序号零跳号。按交易所时间推进到 T=0，每个方向的买卖档位合计 99 档。4 条消息到达时已经开盘，模拟时按 `recv_ts_ns` 判断可见性。异步报价差异单独报告。
+- 盘前样本覆盖 21:00 至 22:00 UTC 的 BTC 和 ETH 5m 共 24 场，四表含市场信息、48 个原生锚点、736,724 条事件和 4,800 个方向秒。按 event_index 和 apply_ns 核验 T-100s 至 T-1s。合集包含全部样本与示例。文件大小和 SHA-256 见 `/v1/samples`。
 - BTC 价格阶梯与 FED_MACRO 事件选取同一 15 分钟的实际活动。按每场的开盘和收盘时间筛选，盘外事件另计，保留原始时间戳。
 - 钱包 `wallet_fills` 独立抽样 5,000 条，保留 21 列。按五个赛道分层抽样，crypto_updown、crypto_strike、macro_equity、sports、other_event 各 1,000 条。分层抽样的行数占比不能代表全站占比。`proxy_wallet` 和 `tx_hash` 使用稳定摘要，与交易哈希同值的 `trade_id` 同步替换。`pseudonym` 昵称和 `markets.extra_json` 留空。禁止尝试还原身份。正式库保留来源提供的原始 `0x` 地址，来源缺失时仍为空。
-- 三个示例分别核验 L2 回放、两侧点差与深度和钱包分类、结算与 60 秒参考。按 UTC 日报告总行数、实际纳入统计的行数、跳过原因和已知缺口。缺列、未知标签和未观测数据不得补零。
+- 合集的五个示例分别核验 L2 回放、两侧点差与深度、结算与 60 秒参考、钱包分组和盘前回放。按 UTC 日报告总行数、实际纳入统计的行数、跳过原因和已知缺口。缺列、未知标签和未观测数据不得补零。
 
 ## 3. 关联市场和对齐时间
 

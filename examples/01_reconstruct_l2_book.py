@@ -1,18 +1,27 @@
-"""Reconstruct each outcome from full anchors, validate BBO, and measure recovery."""
+"""Build each outcome from pre-open SNAPSHOTs, checking every anchored previous quantity.
+
+For in-play statistics filter open_ts_ms <= exchange_ts_ms < close_ts_ms.
+For depth start at T-180s, wait for each native SNAPSHOT and keep the
+pre-open changes. T=0 here uses exchange time. A simulation must also check
+recv_ts_ns. Do not use a later observation to fill an earlier frame.
+"""
 
 from __future__ import annotations
 
 import argparse
+import sys
 from collections import Counter
 from math import isclose, isfinite
 from pathlib import Path
-import sys
-import pyarrow.parquet as pq
 
 import polars as pl
+import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from sample_paths import DEFAULT as SAMPLE, files
+from datetime import UTC
+
+from sample_paths import DEFAULT as SAMPLE
+from sample_paths import files
 
 KEY = ("venue", "market_id", "token_id")
 FIELDS = (
@@ -133,6 +142,8 @@ def _apply(events, books, counts, state):
         if any(k is None for k in key):
             raise ValueError("Incomplete book identity")
         kind = row["event_type"]
+        if "opening" in state:
+            state["opening"].observe(row, books, key)
         if "epoch" in row and row["epoch"] is None:
             counts["auxiliary"] += 1
         if row.get("epoch") is not None:
@@ -300,7 +311,120 @@ def millisecond_checks(frame: pl.DataFrame) -> Counter:
     return counts
 
 
-def stream(paths):
+class Opening:
+    """Capture the ladder just BEFORE each UTC second. At T=0 only earlier rows count."""
+
+    def __init__(self, market, collect_frames):
+        self.start = market["open_ts_ms"]
+        self.stop = market["close_ts_ms"]
+        self.tokens = [market["token_up_id"], market["token_down_id"]]
+        self.next = -180
+        self.frames = [] if collect_frames else None
+        self.depth = []
+        self.last = self.start - 180000
+        self.late = 0
+        self.events = 0
+        self.unanchored_live = 0
+
+    def observe(self, row, books, key):
+        ts = row["exchange_ts_ms"]
+        if not self.last <= ts < self.stop or key[2] not in self.tokens:
+            raise ValueError("Unordered or out-of-window warm-up")
+        if not self.events and ts >= self.start - 175000:
+            raise ValueError("Short warm-up")
+        self.events += 1
+        self.last = ts
+        if ts < self.start and row["recv_ts_ns"] >= self.start * 1_000_000:
+            self.late += 1
+        while self.next < 300 and self.start + self.next * 1000 <= ts:
+            if self.next == 0 or self.frames is not None:
+                pair = [books.get((key[0], key[1], token)) for token in self.tokens]
+                if self.next == 0:
+                    for book in pair:
+                        if (
+                            not book
+                            or not book["BID"]
+                            or not book["ASK"]
+                            or max(book["BID"]) >= min(book["ASK"])
+                        ):
+                            raise ValueError("Missing two-sided pre-open depth")
+                        self.depth.append([len(book["BID"]), len(book["ASK"])])
+                if self.frames is not None:
+                    self.frames.append(
+                        [
+                            [
+                                sorted(book["BID"].items(), reverse=True),
+                                sorted(book["ASK"].items()),
+                            ]
+                            if book
+                            else None
+                            for book in pair
+                        ]
+                    )
+            self.next += 1
+        if ts >= self.start and row["event_type"] == "DELTA" and key not in books:
+            self.unanchored_live += 1
+
+    def result(self):
+        if len(self.depth) != 2 or self.next != 300 or self.unanchored_live:
+            raise ValueError("Incomplete market replay")
+        summary = {
+            "start": self.start // 1000,
+            "depth": self.depth,
+            "late": self.late,
+            "events": self.events,
+        }
+        if self.frames is not None:
+            summary["frames"] = self.frames
+        return summary
+
+
+def warm_replay(data, *, collect_frames=False):
+    """Strict regression for this three-round release. The generic reader also supports older data."""
+    refs = pl.read_parquet(
+        files(data, "markets"),
+        columns=[
+            "venue",
+            "market_id",
+            "token_up_id",
+            "token_down_id",
+            "open_ts_ms",
+            "close_ts_ms",
+        ],
+    )
+    markets = {(r["venue"], r["market_id"]): r for r in refs.iter_rows(named=True)}
+    reports = []
+    counts = stream(
+        files(data, "book_deltas"),
+        market_info=markets,
+        reports=reports,
+        collect_frames=collect_frames,
+    )
+    reports.sort(key=lambda r: r["start"])
+    if [r["start"] for r in reports] != [1797629400, 1797629700, 1797630000]:
+        raise ValueError("Expected three UTC rounds at 21:30, 21:35 and 21:40")
+    if (
+        counts["events"] != 2110904
+        or counts["native_positions"] != 1051279
+        or counts["unanchored"] != 520
+        or any(
+            counts[k]
+            for k in (
+                "sequence_jumps",
+                "gap_resets",
+                "epoch_resets",
+                "invalid_updates",
+                "bad_anchors",
+                "SNAPSHOT_mismatch",
+                "duplicates",
+            )
+        )
+    ):
+        raise ValueError("Unexpected sequence, quantity, depth or row count")
+    return counts, reports
+
+
+def stream(paths, *, market_info=None, reports=None, collect_frames=False):
     """Read chronological batches. A new UTC partition requires a fresh anchor."""
     counts = Counter()
     for path in paths:
@@ -316,6 +440,8 @@ def stream(paths):
             for batch in source.iter_batches(columns=["epoch", "seq"])
         )
         columns = [*FIELDS, *(("epoch", "seq") if modern else ())]
+        if market_info is not None:
+            columns.append("recv_ts_ns")
         for batch in source.iter_batches(batch_size=32768, columns=columns):
             frame = pl.from_arrow(batch)
             counts["events"] += len(frame)
@@ -333,9 +459,15 @@ def stream(paths):
             ).items():
                 if key not in markets:
                     markets[key] = ({}, {})
+                    if market_info is not None:
+                        markets[key][1]["opening"] = Opening(
+                            market_info[key], collect_frames
+                        )
                 books, state = markets[key]
                 # Opaque epochs and auxiliary events keep their published order.
                 _apply(part, books, counts, state)
+        if reports is not None:
+            reports.extend(state["opening"].result() for _, state in markets.values())
         counts["market_partitions"] += len(markets)
     return counts
 
@@ -343,8 +475,26 @@ def stream(paths):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=SAMPLE)
+    parser.add_argument(
+        "--strict", action="store_true", help="Require the complete three-round warm-up"
+    )
     args = parser.parse_args()
-    counts = stream(files(args.data, "book_deltas"))
+    parser_root = args.data.parent if args.data.name == "canon" else args.data
+    if args.strict or (parser_root / "level_changes.csv").is_file():
+        from datetime import datetime, timezone
+
+        counts, reports = warm_replay(args.data)
+        for r in reports:
+            when = datetime.fromtimestamp(r["start"], UTC).strftime("%H:%M")
+            print(
+                f"{when} UTC · T=0 bids/asks UP and DOWN {r['depth']} · received after open {r['late']}"
+            )
+        print("T-180s warm-up · 0 previous-size conflicts · 0 native sequence jumps")
+        print(
+            "Exchange-time opening. Check recv_ts_ns separately for point-in-time research."
+        )
+    else:
+        counts = stream(files(args.data, "book_deltas"))
     print(
         f"{counts['events']:,} events across {counts['market_partitions']:,} market partitions"
     )

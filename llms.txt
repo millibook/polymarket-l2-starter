@@ -204,24 +204,29 @@ python3 -m venv .venv
 .venv/bin/python examples/01_reconstruct_l2_book.py
 .venv/bin/python examples/02_depth_and_spread_profile.py
 .venv/bin/python examples/03_duckdb_settlement_join.py
+.venv/bin/python examples/04_wallet_activity.py
+.venv/bin/python examples/05_preopen_replay.py
 ```
 
-The standard-library sample client reads GET /v1/samples. It validates the size and SHA-256 before extraction into a new directory. Pick `--pack quick` for one offline round and open `start.html` locally. Pick `--pack all` for all domains. Automatic selection tries the official route and a configured GitHub Releases mirror. For an independently confirmed release use `--source github --release-base` with the public assets base. Stop on conflicting revisions, an invalid digest or untrusted URLs. Never attach a buyer credential to a sample request.
+The standard-library sample client reads GET /v1/samples. It validates the size and SHA-256 before extraction into a new directory. Choose `--pack lite`, `--pack pro`, `--pack smart_money`, `--pack preopen` or `--pack all`. The alias `--pack quick` selects Pro. Open `start.html` offline in Pro or All. Automatic selection tries the official route and a configured GitHub Releases mirror. For an independently confirmed release use `--source github --release-base` with the public assets base. Stop on conflicting revisions, an invalid digest or untrusted URLs. Never attach a buyer credential to a sample request.
 
 ```text
 data/canon/
   crypto_updown/poly/BTC/5m/{markets,book_snapshots_1s,book_deltas,trades}/2026-12-18.parquet
-  crypto_strike/poly/BTC/strike/{markets,book_snapshots_1s,book_deltas,trades}/2026-12-18.parquet
-  macro_equity/poly/FED_MACRO/event/{markets,book_snapshots_1s,book_deltas,trades}/2026-12-18.parquet
+  crypto_strike/poly/BTC/strike/{markets,book_snapshots_1s,trades}/2026-12-18.parquet
+  macro_equity/poly/FED_MACRO/event/{markets,book_snapshots_1s,trades}/2026-12-18.parquet
+  crypto_preopen/poly/{BTC,ETH}/5m/{markets,preopen_anchors,preopen_deltas,preopen_1s}/2026-12-18.parquet
   smart_money/poly/wallet_fills/2026-12-18.parquet
   shared_ref/{oracle_prices,cex_leadlag_dvol}/BTC/2026-12-18.parquet
 ```
 
-- The quick archive contains six BTC tables for [21:40, 21:45) UTC on 2026-12-18. It uses the same partition layout.
-- The research archive (see `/v1/samples` for its size and SHA-256) has 15 files and seven schemas. BTC 5m `book_deltas` covers three consecutive in-play rounds in [21:30, 21:45) UTC, 1,994,830 rows with no jumps in native sequence within a market and epoch. The other five BTC tables (`markets`, `book_snapshots_1s`, `trades`, `oracle_prices`, `cex_leadlag_dvol`) cover all 288 rounds that day. The trade partition may include pre-open records. Apply the market window before counting. Outcomes may arrive after the excerpt ends.
+- Lite contains the 2026-12-18 UTC BTC 5m day. Its five tables (`markets`, `book_snapshots_1s`, `trades`, `oracle_prices`, `cex_leadlag_dvol`) span 288 rounds.
+- Pro contains three BTC rounds opening at 21:30, 21:35 and 21:40 UTC plus a 180-second warm-up per round. Read `[open_ts_ms - 180_000, close_ts_ms)` per market. Start at the first complete `SNAPSHOT` with `exchange_ts_ms < open_ts_ms` for each outcome, then apply all further changes. Filter `open_ts_ms <= exchange_ts_ms < close_ts_ms` for in-play statistics only.
+- The 2,110,904 events include 116,074 warm-up rows. Keep the 520 rows before the first snapshots unanchored. `data/level_changes.csv` records the previous-size and difference corrections on 828 pre-open rows and 1,106 deletes. Strict replay finds zero previous-size conflicts and zero native sequence jumps within a market and epoch. Each outcome has 99 bid and ask levels combined at T=0 by exchange time. Four earlier messages arrived after the open. Use `recv_ts_ns` for time-sensitive observations. Independent quote differences are reported separately.
+- The pre-open sample covers 24 BTC and ETH 5m markets in [21:00,22:00) UTC. Four tables contain market records, 48 native anchors, 736,724 events and 4,800 token-seconds. Replay from T-100s through T-1s by event_index and apply_ns. All includes these files as well as the other four samples and examples. Check /v1/samples for sizes and SHA-256.
 - BTC Strike and the FED_MACRO event cover the same 15 minutes of observed activity. A row in a partition does not prove it is an in-play observation. Compare each event with its own opening and closing times. Exclude out-of-session events from in-session statistics and preserve the original timestamps.
 - The independent `wallet_fills` excerpt keeps 5,000 real fills and all 21 columns. Each of the five domains contributes 1,000 fills (crypto_updown, crypto_strike, macro_equity, sports and other_event). Stratified sample counts cannot estimate market share. Stable digests replace `proxy_wallet` and `tx_hash`. A matching `trade_id` gets the same digest. Nicknames (`pseudonym`) and `markets.extra_json` are null. Do not attempt re-identification. Licensed files retain original `0x` addresses where available. Missing values remain missing.
-- Run the three examples for strict L2 verification, per-side spread and depth with wallet aggregates, and retrospective settlement joins. Report how many rows were read, used and excluded, with conflicts and gaps by UTC date. Missing columns, unsupported labels and unavailable observations are unknown, never zero.
+- Run the five examples in All for strict L2 verification, per-side spread and depth, retrospective settlement joins, wallet aggregates and pre-open replay. Report how many rows were read, used and excluded, with conflicts and gaps by UTC date. Missing columns, unsupported labels and unavailable observations are unknown, never zero.
 
 ## 3. Identity and available time
 

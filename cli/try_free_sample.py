@@ -21,14 +21,22 @@ import urllib.error
 import urllib.request
 
 MAX_BYTES = 100 * 1024**2
-PREFIX = {"quick": "btc5m-quick", "all": "millibook-all-domains-sample"}
+PACKS = {
+    "lite": "millibook-lite-btc5m",
+    "pro": "millibook-pro-btc5m",
+    "smart_money": "millibook-smart-money",
+    "preopen": "millibook-preopen-btc-eth-5m",
+    "all": "millibook-all-domains-sample",
+}
+PREFIX = {**PACKS, "quick": "btc5m-quick"}
+LEGACY = ("quick", "all")
 SAMPLE_BASE = "https://samples.millibook.com"
 # This versioned mirror remains usable if the official catalog cannot be reached.
 DEFAULT_GITHUB_BASE = (
     "https://github.com/millibook/polymarket-l2-starter/releases/"
-    "download/samples-20261218-chainlink"
+    "download/samples-20261218-warmup"
 )
-DEFAULT_CATALOG_SHA256 = "b1a36836d3a90a8ca4b34ecd925301e58d5846b0794fa481dac4cc066c9f7a2f"
+DEFAULT_CATALOG_SHA256 = "d11baa503af2d360a40ce949a36e184e2de140420b23b9053e9c084a644d7191"
 DEFAULT_API_BASE = "https://api.millibook.com"
 
 
@@ -110,9 +118,7 @@ def _base(value: str) -> str:
 
 
 def _stream(url, amount, expected, file, digest):
-    req = urllib.request.Request(
-        url, headers={"User-Agent": "millibook-sample-kit/2.1"}
-    )
+    req = urllib.request.Request(url, headers={"User-Agent": "millibook-sample-kit/4"})
     part = hashlib.sha256()
     written = 0
     with _open(req, timeout=90) as stream:
@@ -257,7 +263,7 @@ def extract(archive, directory):
 def _catalog(base: str, *, github: bool) -> dict:
     url = _base(base) + ("/samples.json" if github else "/v1/samples")
     with _open(
-        urllib.request.Request(url, headers={"User-Agent": "millibook-sample-kit/3"}),
+        urllib.request.Request(url, headers={"User-Agent": "millibook-sample-kit/4"}),
         timeout=20,
     ) as stream:
         body = stream.read(65537)
@@ -267,13 +273,18 @@ def _catalog(base: str, *, github: bool) -> dict:
         expected = DEFAULT_CATALOG_SHA256
         if expected is None:
             # A ZIP cannot embed a hash that depends on its own final bytes.
-            # Its bundled client pins both archives to the trusted HTTPS catalog.
+            # A bundled client can pin the files to the official HTTPS catalog.
             official = _catalog(DEFAULT_API_BASE, github=False)
             keys = ("id", "filename", "size_bytes", "sha256")
             packages = [{k: p[k] for k in keys} for p in official["packages"]]
-            wire = json.dumps(
-                {"format": "canon-v2", "packages": packages}, sort_keys=True, indent=2
-            ) + "\n"
+            wire = (
+                json.dumps(
+                    {"format": "canon-v2", "packages": packages},
+                    sort_keys=True,
+                    indent=2,
+                )
+                + "\n"
+            )
             expected = hashlib.sha256(wire.encode()).hexdigest()
         if hashlib.sha256(body).hexdigest() != expected:
             raise ValueError("Unverified GitHub catalog")
@@ -283,10 +294,26 @@ def _catalog(base: str, *, github: bool) -> dict:
     modern = data.get("format") == "canon-v2"
     if not modern and not base.startswith("http://"):
         raise ValueError("Outdated catalog")
-    if modern and [p["id"] for p in data["packages"]] != list(PREFIX):
+    ids = tuple(p["id"] for p in data["packages"])
+    if modern and ids not in (LEGACY, tuple(PACKS)):
         raise ValueError("Incomplete catalog")
+    day = None
     for p in data["packages"]:
         _validate(p, versioned=modern)
+        if modern:
+            from datetime import datetime
+
+            date = p["filename"][-12:-4]
+            datetime.strptime(date, "%Y%m%d")
+            if day and date != day:
+                raise ValueError("Inconsistent sample dates")
+            day = date
+            if (
+                ids == tuple(PACKS)
+                and p["id"] == "all"
+                and p["size_bytes"] >= 95 * 1024**2
+            ):
+                raise ValueError("Oversized collection")
         p.pop("_release", None)
         if github:
             p.update(_release=True, url="")
@@ -315,7 +342,10 @@ def obtain(args):
     for provider in sources:
         if provider == "github" and not mirror and args.source == "auto":
             # An unrelated API must never cause a silent switch to our production data.
-            if args.api_base.rstrip("/") not in (DEFAULT_API_BASE, "https://millibook.com"):
+            if args.api_base.rstrip("/") not in (
+                DEFAULT_API_BASE,
+                "https://millibook.com",
+            ):
                 break
             mirror = DEFAULT_GITHUB_BASE
         try:
@@ -327,7 +357,9 @@ def obtain(args):
                     advert,
                 ):
                     mirror = advert
-            item = next((v for v in catalog["packages"] if v["id"] == args.pack), None)
+            records = {v["id"]: v for v in catalog["packages"]}
+            name = "pro" if args.pack == "quick" and "pro" in records else args.pack
+            item = records.get(name)
             if not item:
                 raise ValueError("Package not listed")
             identity = (item["filename"], item["size_bytes"], item["sha256"])
@@ -384,7 +416,7 @@ def main():
         "--pack",
         choices=tuple(PREFIX),
         default="quick",
-        help="quick: one offline BTC round. all: four domains and seven tables.",
+        help="lite, pro (quick), smart_money, preopen or all. Open start.html in pro or all.",
     )
     p.add_argument("--out", type=Path, default=Path("./millibook_free_sample"))
     p.add_argument(
@@ -401,7 +433,7 @@ def main():
     path, provider = obtain(args)
     if args.extract:
         extract(path, args.extract)
-    step = "start.html" if args.pack == "quick" else "README.md"
+    step = "start.html" if args.pack in ("quick", "pro") else "README.md"
     print("SHA-256 OK", provider, path.name)
     if args.lang == "en":
         print(

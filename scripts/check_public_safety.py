@@ -27,6 +27,10 @@ SECTORS = (
     "macro_equity/poly/FED_MACRO/event",
 )
 TABLES = {
+    "preopen_markets": "coin period market_id slug condition_or_series_id token_up_id token_down_id open_ts_ms close_ts_ms price_to_beat settlement_price settlement_outcome tick_size fee_rate_bps preopen_status up_anchor_origin down_anchor_origin preopen_delta_rows seq_gaps_in_t100 seq_gaps_warmup preopen_event_rows depth5_seconds depth10_seconds mirror_matches_10 mirror_tested_10 full_book_checks full_book_mismatches bbo_checks bbo_mismatches sequence_coverage quality_notes source_tier gamma_verified",
+    "preopen_anchors": "coin period market_id slug condition_or_series_id token_id token_side anchor_ts_ms anchor_recv_ts_ns anchor_origin source_book_ts_ms source_book_recv_ts_ns source_book_seq epoch seq last_event_index bid_prices bid_sizes ask_prices ask_sizes",
+    "preopen_deltas": "coin period market_id slug condition_or_series_id token_id token_side event_index exchange_ts_ms recv_ts_ns apply_ns epoch seq event_type side price prev_size new_size delta_size best_bid best_ask bid_prices bid_sizes ask_prices ask_sizes source applied phase mirror_update",
+    "preopen_1s": "coin period market_id slug condition_or_series_id token_id token_side asof_ns offset_s ts_s last_recv_ts_ns last_event_index epoch seq anchor_origin bid_prices bid_sizes ask_prices ask_sizes mirror_ok_10",
     "markets": "domain venue coin period market_id slug event_slug condition_or_series_id token_up_id token_down_id open_ts_ms close_ts_ms resolved_ts_ms price_to_beat settlement_outcome settlement_price settlement_regime tie_rule oracle_source twap_window_sec fee_rate_bps fee_exponent maker_rebate_bps rewards_min_size rewards_max_spread tick_size capture_tier extra_json",
     "book_snapshots_1s": "domain venue coin period market_id condition_or_series_id token_id ts_s exchange_ts_ms recv_ts_ns token_side outcome_label capture_tier best_bid best_ask bid_sz_1 ask_sz_1 mid_price spread spread_bps microprice obi_top3 ask_depth_52c_usdc ask_depth_53c_usdc ask_depth_80c_usdc bid_prices bid_sizes ask_prices ask_sizes",
     "book_deltas": "domain venue coin period market_id condition_or_series_id token_id event_type exchange_ts_ms recv_ts_ns seq_or_hash epoch seq token_side outcome_label capture_tier side price prev_size new_size delta_size best_bid best_ask bid_sz_1 ask_sz_1 microprice ofi_l1 old_tick_size tick_size gap_reset is_checkpoint bid_prices bid_sizes ask_prices ask_sizes",
@@ -98,6 +102,7 @@ TEXT = {
     ".sql",
     ".html",
     ".css",
+    ".csv",
     ".js",
 }
 
@@ -175,6 +180,11 @@ def check_parquet(path: Path, table: str) -> int:
         for name, array in zip(batch.schema.names, batch.columns, strict=True):
             if (
                 (table == "markets" and name == "extra_json")
+                or (
+                    table == "preopen_markets"
+                    and name == "quality_notes"
+                    and pc.any(pc.not_equal(array, "")).as_py()
+                )
                 or (table == "trades" and name in ("proxy_wallet", "tx_hash"))
                 or (table == "wallet_fills" and name == "pseudonym")
             ):
@@ -236,7 +246,13 @@ def paths(day=UTC_DATE):
         f"{sector}/{name}": name
         for sector in SECTORS
         for name in ("markets", "trades", "book_snapshots_1s", "book_deltas")
+        if sector == SECTORS[0] or name != "book_deltas"
     }
+    for coin in ("BTC", "ETH"):
+        for name in ("markets", "preopen_anchors", "preopen_deltas", "preopen_1s"):
+            parts[f"crypto_preopen/poly/{coin}/5m/{name}"] = (
+                "preopen_markets" if name == "markets" else name
+            )
     parts.update(
         {
             f"shared_ref/{name}/BTC": name
@@ -260,7 +276,8 @@ def check_canon() -> int:
             continue
         if not f.is_dir():
             files.add(f.relative_to(DATA).as_posix())
-    if files != set(all_paths) | {manifest.name}:
+    evidence = DATA / "level_changes.csv"
+    if files != set(all_paths) | {manifest.name, evidence.name}:
         raise Unsafe("unexpected sample file")
     calculated, total = [], 0
     for rel, name in all_paths.items():
@@ -272,9 +289,46 @@ def check_canon() -> int:
         if name == "wallet_fills" and count != 5000:
             raise Unsafe("wallet size")
         calculated.append(f"{digest(path)}  {rel}")
+    calculated.append(f"{digest(evidence)}  {evidence.name}")
     if manifest.read_text(encoding="utf-8").splitlines() != calculated:
         raise Unsafe("sample checksum")
+    validate_ledger(evidence)
     return total
+
+
+def validate_ledger(file):
+    import csv
+
+    header = (
+        "market_id token_side epoch seq exchange_ts_ms side price source_prev_size "
+        "source_delta_size prev_size delta_size evidence"
+    ).split()
+    with file.open("r", encoding="utf-8", newline="") as stream:
+        records = csv.DictReader(stream)
+        if records.fieldnames != header:
+            raise Unsafe("unexpected correction columns")
+        entries = set()
+        for r in records:
+            key = tuple(r[k] for k in header[:7])
+            if (
+                None in r
+                or key in entries
+                or r["token_side"] not in ("UP", "DOWN")
+                or r["side"] not in ("BID", "ASK")
+                or not re.fullmatch(r"[0-9a-f-]{36}", r["epoch"])
+                or not all(
+                    r[k].isdigit() for k in ("market_id", "seq", "exchange_ts_ms")
+                )
+                or not all(
+                    re.fullmatch(r"-?[0-9]+(?:[.][0-9]+)?(?:e-?[0-9]+)?", r[k])
+                    for k in header[6:-1]
+                )
+                or r["evidence"] not in ("previous_level", "native_preopen")
+            ):
+                raise Unsafe("unverified correction row")
+            entries.add(key)
+    if len(entries) != 1934:
+        raise Unsafe("incomplete reconciliation")
 
 
 def check_samples() -> int:

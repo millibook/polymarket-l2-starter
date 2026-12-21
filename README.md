@@ -17,35 +17,42 @@ python3 -m pip install -r requirements.txt
 python3 examples/01_reconstruct_l2_book.py
 python3 examples/02_depth_and_spread_profile.py
 python3 examples/03_duckdb_settlement_join.py
+python3 examples/04_wallet_activity.py
+python3 examples/05_preopen_replay.py
 ```
 
 | Example | What to inspect |
 |---|---|
-| 01 · L2 replay | 1,994,830 events in three market partitions. A previous-size conflict invalidates the book until a fresh anchor. Compare snapshot, level and quote checks separately. |
+| 01 · L2 replay | 2,110,904 events in three market partitions. A previous-size conflict invalidates the book until a fresh anchor. Compare snapshot, level and quote checks separately. |
 | 02 · Depth and spread | Usable versus observed seconds by outcome, spread in cents and depth in shares. A separate aggregation groups wallet fills by their native domain. |
 | 03 · Settlement | Check the 60s Chainlink TWAP at the exact opening and closing seconds. The daily file covers 288 opens and 287 closes. The last close needs the first observation of the next UTC day. |
+| 04 · Wallet fills | Group the 21-column excerpt by domain and wallet alias. |
+| 05 · Pre-open | Replay native anchors through T−1s and verify both top-ten ladders every second. |
 
-## Two public archives
+## Five independent downloads
 
-| Package | Data from 2026-12-18 UTC | Entry point |
+Run any archive on its own. The official site and GitHub serve identical files.
+
+| Download | 2026-12-18 UTC | Size |
 |---|---|---|
-| `quick` | BTC 5m, 21:40–21:45, six tables | Open `start.html` offline |
-| `all` | BTC 5m, BTC Strike, a FED_MACRO event and independent wallet fills, seven table types | Run the three examples |
+| [lite](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-warmup/millibook-lite-btc5m-1c2846b71972-20261218.zip) | All 288 BTC 5m rounds, trades, one-second books, Chainlink and CEX | 58.60 MiB |
+| [pro](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-warmup/millibook-pro-btc5m-5874f531ef74-20261218.zip) | Three full-depth BTC 5m rounds, 180s warm-up each and offline viewer | 26.70 MiB |
+| [smart_money](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-warmup/millibook-smart-money-f6b1825d51d8-20261218.zip) | 5,000 fills across five domains with consistent wallet and transaction aliases | 2.94 MiB |
+| [preopen](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-warmup/millibook-preopen-btc-eth-5m-dbd0252f9549-20261218.zip) | 24 BTC and ETH 5m markets, four native tables, 21:00–22:00 | 20.69 MiB |
+| [all](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-warmup/millibook-all-domains-sample-0acc66360ead-20261218.zip) | All of the above plus BTC Strike and FED excerpts, 21 Parquet files | 92.93 MiB |
 
-The research package includes all five lighter BTC tables for the day. The millisecond BTC book and the four tables per Strike and event segment cover 21:30–21:45. The 5,000-row wallet sample retains all 21 fields and includes 1,000 fills per domain (crypto_updown, crypto_strike, macro_equity, sports and other_event). The sample proportions do not measure market share. Addresses and transaction identifiers are hashed consistently. Nicknames and extended market JSON are null.
+[Verify SHA-256](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-warmup/SHA256SUMS.txt) · [samples.json](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-warmup/samples.json)
 
-The December 18 `oracle_prices` file contains 86,400 native Chainlink seconds with both spot and 60s TWAP. Example 03 joins on `ts_s * 1000 = close_ts_ms`. Gate replay by `recv_ts_ns` and use outcomes only after resolution. See [sources and transition dates](https://millibook.com/en/quality#oracle-coverage).
+`quick` is an alias for `pro`. Open `start.html` in Pro or All offline. The client tries the official service and falls back to matching GitHub assets. Select one source with `--source direct` or `--source github`.
+
+Read `[open_ts_ms - 180_000, close_ts_ms)` per market. Begin each outcome at the first complete pre-open `SNAPSHOT` and replay to T=0. For in-play statistics filter `open_ts_ms <= exchange_ts_ms < close_ts_ms`. At the open each outcome has 99 bid and ask levels combined on the exchange clock. Four messages arrived after the open. Use `recv_ts_ns` to check visibility in a simulation.
+
+[DATA.md](DATA.md) separates quantity checks from asynchronous quote comparisons. The 520 updates before the first anchors remain unanchored. Check all 1,934 derived-field corrections in `data/level_changes.csv`. Strict replay gives zero previous-size conflicts and zero native sequence jumps within a market and epoch.
 
 ```sh
-python3 cli/try_free_sample.py --lang en --pack quick --extract preview
-python3 cli/try_free_sample.py --lang en --pack all --extract research
+python3 cli/try_free_sample.py --pack pro --extract preview
+python3 cli/try_free_sample.py --pack all --extract research
 ```
-
-[Quick ZIP · 13.21 MiB](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-chainlink/btc5m-quick-2efa20c51200-20261218.zip) · [Research ZIP · 84.92 MiB](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-chainlink/millibook-all-domains-sample-720669552960-20261218.zip) · [SHA-256 checksums](https://github.com/millibook/polymarket-l2-starter/releases/download/samples-20261218-chainlink/SHA256SUMS.txt)
-
-The current CLI tries the official service first and falls back to GitHub if the catalog or download fails. Use `--source direct` for the official service or `--source github` for the mirror. It checks size and SHA-256 before extraction and rejects conflicting versions.
-
-The downloadable client and the repository pin the GitHub catalog checksum. The client inside the research ZIP verifies the mirror against the official catalog. To use GitHub when the official catalog is unavailable, use the [standalone client](https://millibook.com/try_free_sample.py).
 
 ## Use a longer history
 

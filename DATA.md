@@ -4,17 +4,63 @@ These excerpts are from Millibook's own capture for 2026-12-18 UTC. The [MIT lic
 
 ## Time and coverage
 
-All intervals are half open. The offline quick view uses 21:40–21:45, including 728,604 events, 600 one-second outcome snapshots, 1,684 in-play trades and 300 rows of each reference. Each one-second chart point sums up to 30 observed levels of the UP book.
+All dates refer to 2026-12-18 UTC. The five independent archives are Lite, Pro,
+Smart Money, Pre-open and All. Each archive has its own README and checksums.
+The All archive contains all 21 Parquet partitions, including the pre-open sample.
 
-The research archive uses 21:30–21:45 for three in-play BTC books, seven BTC Strike markets and a FED_MACRO event. The latter two segments include markets, snapshots, trades and deltas. Their activity is selected by observed clocks. Some reported close times precede observed events. Do not treat them as verified in-play rows or infer close times from the last trade.
-
-The lighter BTC tables span the UTC day. The markets file has 288 scheduled opens, snapshots have 172,800 outcome rows, trades have 630,433 rows and each reference has 86,400 seconds. The trade partition can contain activity outside its corresponding round. Validate market identity and filter to `[open_ts_ms, close_ts_ms)` before aggregating. Both tables with 86,400 records include rows whose individual fields may be missing or carried forward.
+* Lite and All contain the full BTC 5m day. There are 288 markets, 172,800 outcome
+  snapshots, 630,433 trades and 86,400 rows in each reference table. Match trades
+  by market and filter their timestamps before counting in-play activity.
+* Pro and All contain three BTC books at 21:30, 21:35 and 21:40. Pro supplies
+  three matching markets, their in-play trades, 1,800 one-second snapshots,
+  900 CEX seconds and 901 oracle seconds including the final close.
+* All also has seven BTC Strike markets and one FED event with snapshots and trades
+  observed at 21:30–21:45. Their reported clocks can precede recorded activity.
+  Their opening streams are unavailable in this excerpt, so only BTC 5m has L2 events.
+* Pre-open and All include BTC and ETH 5m from 21:00 to 22:00. There are 24 markets,
+  48 two-sided native anchors, 736,724 events and 4,800 token-second observations.
+  Use event_index in each market. Only applied rows can change the book.
+  Example 05 replays by apply_ns and compares all ten levels every second from
+  T-100s through T-1s. It checks 634,912 applied level updates through the last grid point.
+* Smart Money and All contain the five equal wallet strata described below.
+  Compact and standalone Parquet encodings can differ while preserving identical rows.
 
 ## Replay
 
-Keep each venue, market and token separate. The original publisher position is meaningful within an epoch and market. Preserve ties, auxiliary messages and source epoch order. Before 2026-12-14 a digest cannot determine ordering. Use only observations received by the decision clock. Do not infer event availability from the exchange timestamp alone.
+Filter ordinary statistics with `open_ts_ms <= exchange_ts_ms < close_ts_ms`.
+For L2 use `open_ts_ms - 180_000 <= exchange_ts_ms < close_ts_ms` per market.
+Keep each outcome separate. Start from its first complete native SNAPSHOT before
+the open. DELTA replaces a level with its absolute new_size. Zero deletes it.
+Check prev_size first. Use the original epoch and sequence within a market, preserving
+ties and auxiliary messages. Never infer depth from a quote or a later observation.
+No interpolated frames or synthetic opening snapshots are used.
 
-The three BTC rounds include 1,994,830 rows. The strict example reports 993,615 native positions and 1,316 auxiliary rows. No sequence jump was observed. Of 6,164 comparable snapshots, all matched both best prices. Of 1,599,098 comparable deltas, 200 disagreed. Of 982 comparable standalone BBO notifications, 840 disagreed. A quote notification can precede the corresponding level change. The example discards state on 856 previous-size conflicts and skips 233,914 updates without a usable anchor. It does not fill missing levels from quotes or subsequent snapshots. These counts describe this excerpt only.
+The regular feed begins near T-60s. Earlier events use the same native outcomes,
+clocks and sequence positions in the pre-open archive. Unavailable analytics
+remain null on the projected prefix. A late snapshot retains its native sequence
+position. The first snapshot arrives at T-175.874s, T-176.265s and T-175.318s
+on the exchange clock. The 520 earlier unanchored updates are retained with
+unknown previous sizes. All 2,102,036 anchored level updates pass a strict
+previous-quantity replay. Of 2,110,904 rows, 116,074 are pre-open and 1,994,830
+are in-play. There are 1,051,279 distinct native positions, zero jumps within
+a market and epoch, and 1,620 auxiliary rows without native positions.
+
+Two derived fields have a reversible reconciliation in `data/level_changes.csv`.
+For 828 rows the pre-open feed supplies a previous quantity and difference for
+the exact market, token, position, price, side, exchange time and absolute size.
+For 1,106 in-play deletes with zero recorded old size and difference, the preceding
+level supplies the old quantity and its negation. All snapshots, prices, absolute
+quantities and native sequence numbers are preserved. These figures describe the
+sample after reconciliation, not a guarantee about other dates or source partitions.
+
+Example 01 distinguishes level continuity from asynchronous quote comparisons.
+All 6,606 comparable snapshots match. There are 1,014 differences among 1,948,348
+comparable delta quotes and 1,268 among 1,590 comparable auxiliary best-price
+messages. A quote may lead the corresponding level change. These messages never
+repair the book. At T=0 the UP bid/ask depths are 56/43, 36/63 and 49/50.
+DOWN has 43/56, 63/36 and 50/49. Each frame uses rows strictly before its exchange
+timestamp. Four messages dated before the open arrived after the open. For a
+point-in-time simulation also require recv_ts_ns at or before the decision clock.
 
 ## Settlement
 
@@ -34,4 +80,4 @@ The independent wallet sample includes 5,000 fills, with 1,000 from each of five
 
 ## Verifying files
 
-From the `data` directory run `shasum -a 256 -c SHA256SUMS.txt` on macOS or `sha256sum -c SHA256SUMS.txt` on Linux. Release asset checksums use the release directory. Only `data/canon/` enters the two ZIPs.
+From the `data` directory run `shasum -a 256 -c SHA256SUMS.txt` on macOS or `sha256sum -c SHA256SUMS.txt` on Linux. Release asset checksums use the release directory. The older flat test fixtures are excluded from all five ZIPs.
