@@ -47,6 +47,7 @@ Check `X-Millibook-Quota-Limit` and `X-Millibook-Quota-Remaining`. Totals reset 
 | `trades` | `trades` | Individual trades |
 | `activity` | `wallet_fills` | Wallet fills by venue and date |
 | `oracle_twap` | `oracle_prices` / `equity_prices` | Oracle or equity prices by asset |
+| `rtds_crypto_prices` | `rtds_crypto_prices` | Separate RTDS crypto feed under existing shared oracle access |
 | `cex_alpha_1s` | `cex_leadlag_dvol` | Complimentary cross-exchange reference series |
 | `cross_venue_1s` | `cross_venue/crypto_updown` | Cross-venue Up/Down series with separate access |
 | `quality_manifest` | `meta/quality_manifest` | Monthly reports by venue |
@@ -129,7 +130,7 @@ The root validates successful responses. Select a request or response with `#/$d
       "download_until": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
       "authorized_ranges": {"type":"array","items":{"type":"array","items":{"type":"string","format":"date","pattern":"^\\d{4}-\\d{2}-\\d{2}$"},"minItems":2,"maxItems":2}}
     }},
-    "kind": {"enum":["markets","book_1s","book_ms_delta","trades","activity","oracle_twap","cex_alpha_1s","cross_venue_1s","quality_manifest"]},
+    "kind": {"enum":["markets","book_1s","book_ms_delta","trades","activity","oracle_twap","rtds_crypto_prices","cex_alpha_1s","cross_venue_1s","quality_manifest"]},
     "quota": {"type":"object","required":["daily_file_sign_cap","daily_total_sign_cap","total_signed_today","remaining_today","max_concurrent_ips","active_ip_window_sec","max_ips_24h"],"properties": {
       "daily_file_sign_cap": {"type":"integer","minimum":0},
       "daily_total_sign_cap": {"type":"integer","minimum":0},
@@ -248,10 +249,41 @@ data/canon/
 
 - The earliest archive dates are 2026-03-10 for markets, one-second snapshots, trades and oracle prices, 2026-04-13 for wallet fills and 2026-04-21 for millisecond deltas. The continuous product baseline is 2026-05-01. Earlier archive dates do not expand a license. The 1h and 1d Up/Down intervals start at their 2026-10-20 launch. The complimentary alignment table begins 2026-12-09. Verify actual coverage by market.
 - London (~5ms near source) and Finland record independently. From the native sequence transition, use publisher positions for reconciliation and gap detection. No manual interpolation. Daily assembly starts around 00:20 UTC. Inspect the daily quality_manifest when available. GET /v1/quality reports publication and known gaps. GET /v1/coverage shows published dates. A file on disk cannot prove an uninterrupted stream.
-- For the applicable short Chainlink Up/Down series, the rule before 2026-09-10 01:28 UTC used the whole-second observation, with `final >= strike` assigned to UP. The later regime uses 60s TWAP. For 1h, 1d and Strike read `oracle_source`, `settlement_regime`, `tie_rule` and `twap_window_sec` per market. Distinguish Binance and Chainlink. A fallback feed, a carried quote or a partial window cannot substitute for the official source. Use observed durations for a time-weighted check. UMA events distinguish closedTime from resolvedTime. Never impose a crypto price rule on event markets.
+- Read `markets.oracle_source`, `settlement_regime`, `twap_window_sec` and `tie_rule` per market. For Chainlink Up/Down (UTC), through 2026-08-06 use `CHAINLINK_SPOT` (0s). From 2026-08-07 through August 13, 5m used `CHAINLINK_TWAP30` (30s) while 15m and 4h used `CHAINLINK_TWAP60` (60s). From 2026-08-14 all three use a 60s TWAP. The 2026-11-30 13:48 UTC transition to `POLYBOLT_CHAINLINK_TWAP60` changed the feed, not the lookback. Follow the individual contract over any general timeline. For 1h, 1d and Strike verify Binance vs Chainlink. For UMA events distinguish closedTime from resolvedTime.
+- `twap_30s` and `twap_60s` contain **only** native observations broadcast on official public feeds, with zero manual interpolation and zero precomputed backfill. From 2026-08-07 (when contracts switched to TWAP settlement) until 2026-09-09 13:46:47 UTC (first recorded native BTC 60s TWAP), the public feed pushed 1Hz Chainlink spot (`spot_or_oracle_price`) only, so `twap_30s`, `twap_60s` and `twap_vs_spot_bps` strictly remain `null`. Standard backtest usage: (1) read exact official `price_to_beat`, `settlement_price` and `settlement_outcome` from `markets`; (2) if in-play features need a rolling approximate average over that interval, compute a step time-weighted average of `spot_or_oracle_price` over `[T-W, T)` (excluding second `T`, `W=30` or `60`, returning `null` if any spot gap exceeds `30s`). Full runnable DuckDB & Polars guide: [FAQ.md](https://millibook.com/FAQ.md). A market may have no trades. No market was identified for the 2026-07-17 02:15 UTC ETH 15m slot.
+
+```sql
+-- [T-60, T) step time-weighted average from 1Hz Chainlink spot (W=60; use 30 & 29 PRECEDING for 30s).
+-- Load adjacent UTC days near 00:00 UTC; sets NULL when spot gap > 30s.
+WITH spot AS (
+  SELECT coin, ts_s, spot_or_oracle_price AS px
+  FROM read_parquet('data/canon/shared_ref/oracle_prices/BTC/*.parquet')
+  WHERE source IN ('RTDS_CHAINLINK', 'POLYBOLT_CHAINLINK') AND NOT is_carried_forward AND spot_or_oracle_price IS NOT NULL
+), grid AS (
+  SELECT b.coin, gs.ts_s FROM (SELECT coin, min(ts_s) s0, max(ts_s) s1 FROM spot GROUP BY coin) b, generate_series(b.s0, b.s1, 1) gs(ts_s)
+), step AS (
+  SELECT g.coin, g.ts_s, CASE WHEN s.ts_s IS NOT NULL AND g.ts_s - s.ts_s <= 30 THEN s.px END AS px_step
+  FROM grid g ASOF LEFT JOIN spot s ON g.coin = s.coin AND g.ts_s >= s.ts_s
+)
+SELECT coin, ts_s + 1 AS target_ts_s,
+       CASE WHEN count(px_step) OVER w = 60 THEN avg(px_step) OVER w END AS approx_twap
+FROM step WINDOW w AS (PARTITION BY coin ORDER BY ts_s ROWS BETWEEN 59 PRECEDING AND CURRENT ROW);
+```
+
+```python
+# Polars equivalent for [T-W, T) from native Chainlink spot (null if any spot gap > max_gap_s):
+def approx_twap(df: pl.DataFrame, window_s: int = 60, max_gap_s: int = 30) -> pl.DataFrame:
+    spot = df.filter(pl.col("source").is_in(["RTDS_CHAINLINK", "POLYBOLT_CHAINLINK"]) & ~pl.col("is_carried_forward") & pl.col("spot_or_oracle_price").is_not_null()).sort(["coin", "ts_s"])
+    out = []
+    for (coin,), g in spot.group_by(["coin"], maintain_order=True):
+        grid = pl.DataFrame({"coin": coin, "ts_s": pl.int_range(int(g["ts_s"].min()), int(g["ts_s"].max()) + 1, eager=True)})
+        out.append(grid.join_asof(g.select(["ts_s", pl.col("spot_or_oracle_price").alias("px")]), on="ts_s", strategy="backward", tolerance=max_gap_s).with_columns([pl.col("px").rolling_mean(window_size=window_s, min_samples=window_s).alias("approx_twap"), (pl.col("ts_s") + 1).alias("target_ts_s")]).select(["coin", "target_ts_s", "approx_twap"]))
+    return pl.concat(out)
+```
 - For `POLYBOLT_CHAINLINK_TWAP60`, check the market's declared source and 60s window. Match `oracle_prices.source = POLYBOLT_CHAINLINK` on `coin` and `ts_s * 1000 = open_ts_ms` or `close_ts_ms`. Compare the supplied `twap_60s` against `price_to_beat` or `settlement_price` respectively. Use the exact boundary second, never the previous second or an average of spot samples. Require `is_carried_forward = false`. Spot and TWAP can arrive separately. A missing side and the corresponding spread stay null.
 - The 2026-12-18 BTC file has 86,400 native seconds with both observations. All 288 opens and 287 comparable closes match within `max(1e-12, abs(official) * 1e-12)`. The last close falls at 00:00 UTC on December 19, outside the sample. A reconnect can deliver older observations later. Use `recv_ts_ns` to limit what a replay can see and `resolved_ts_ms` for outcome labels.
-- `RTDS_CHAINLINK` identifies the earlier Chainlink feed. `RTDS_CRYPTO_PRICES` is a separate market price. `BINANCE_VISION_1M_FALLBACK` is a minute reference and `BINANCE_INDEX_CB_FALLBACK` is an exchange reference. These secondary references cannot verify Chainlink settlement. Around 2026-11-30 13:48 to 2026-12-14 08:52 UTC and during later interruptions, check `source` row by row. See [daily coverage](https://millibook.com/en/quality#oracle-coverage).
+- `oracle_twap` selects `canon/shared_ref/oracle_prices/{COIN}/{day}.parquet` for crypto. Only `RTDS_CHAINLINK` or `POLYBOLT_CHAINLINK` provide the Chainlink data. Join `spot_or_oracle_price`, `twap_30s` or `twap_60s` as the contract requires. Read adjacent partitions around midnight and use the official `ts_s`. The independent `RTDS_CRYPTO_PRICES` source is preserved in `canon/shared_ref/rtds_crypto_prices/{COIN}/{day}.parquet` (kind `rtds_crypto_prices`). Three HYPE seconds overlap across adjacent daily files in April, including two with distinct prices. Keep separate receipt times. Never mix this feed with the settlement source.
+- A license with shared reference access and `oracle_twap` permits this separate feed within its existing scope. To refresh just markets and both price feeds, keep the original output directory and run `python3 quant_sync.py --out ./data --kinds markets oracle_twap rtds_crypto_prices --verify-sha256`. Omit venues and periods for shared data. The older `BINANCE_VISION_1M_FALLBACK` minute and `BINANCE_INDEX_CB_FALLBACK` exchange references are unsuitable for Chainlink settlement. The transition from 2026-11-30 13:48 to 2026-12-14 08:52 UTC has been backfilled. HYPE has all eight December 1–8 partitions. [Daily checks and exclusions](https://millibook.com/en/quality#oracle-coverage).
 
 ## 6. Licensed downloads and recovery
 
@@ -275,7 +307,7 @@ python3 quant_sync.py --out ./data --verify-sha256
 - URLs normally last up to 175 seconds. A fixed 900-second lease allows up to 50 same-IP re-signatures for that file without a new charge. A lease never extends the data window. Validate offset and object identity before appending a 206 Range response. Restart on 200. Re-sign expired links and stop on persistent errors. Retry in the same directory with `--verify-sha256`. Verify a digest when supplied.
 - Inspect `purchased_dates`, `bound_dates` and `expires_at`. A dynamic plan's 14-day restore window permits only the original dates. Repeat the same sync on a replacement disk before expiry. For static plans use their own extraction deadline.
 
-[Guide](https://millibook.com/en/docs#agent) · [Coverage](https://millibook.com/en/quality) · [Chinese guide](https://millibook.com/SKILL.zh-CN.md)
+[Guide](https://millibook.com/en/docs#agent) · [Coverage](https://millibook.com/en/quality) · [Notices & FAQ](https://millibook.com/FAQ.md) · [Chinese guide](https://millibook.com/SKILL.zh-CN.md)
 
 ## 7. Fields in native order
 
@@ -309,7 +341,7 @@ domain venue coin period market_id condition_or_series_id token_id trade_id exch
 domain venue coin period market_id slug event_slug condition_or_series_id token_id trade_id exchange_ts_ms recv_ts_ns outcome_label outcome_index taker_side price size notional tx_hash proxy_wallet pseudonym
 ```
 
-### oracle_prices | Reference prices
+### oracle_prices | Chainlink prices
 
 ```text
 domain venue coin ts_s exchange_ts_ms recv_ts_ns spot_or_oracle_price full_accuracy_value raw_scale_decimals twap_60s twap_30s twap_vs_spot_bps is_carried_forward open high low close source

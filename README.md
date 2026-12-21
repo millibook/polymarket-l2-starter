@@ -73,4 +73,4 @@ python3 examples/02_depth_and_spread_profile.py
 
 Both sources use `data/canon/`. The analysis code stays unchanged. Choose only the tables your license includes. The examples still accept a legacy flat BTC directory via `--data`. The original compatibility files are excluded from both releases. Keep samples and paid data separate. Never publish a key, signed URL or licensed file.
 
-[Agent Skill](.agents/skills/millibook-polymarket-data/SKILL.md) · [LLM reference](llms.txt) · [HTTP API](https://millibook.com/en/docs#api) · [Data notes](DATA.md) · [MIT for code](LICENSE)
+[Agent Skill](.agents/skills/millibook-polymarket-data/SKILL.md) · [Notices & FAQ](FAQ.md) · [LLM reference](llms.txt) · [HTTP API](https://millibook.com/en/docs#api) · [Data notes](DATA.md) · [MIT for code](LICENSE)

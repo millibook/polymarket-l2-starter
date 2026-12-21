@@ -47,6 +47,7 @@ description: 用 Millibook HTTP API 或 quant_sync.py 查卡并同步 Polymarket
 | `trades` | `trades` | 逐笔成交 |
 | `activity` | `wallet_fills` | 钱包交割，按平台和日期分区 |
 | `oracle_twap` | `oracle_prices` / `equity_prices` | 按标的选择参考价或股票价格 |
+| `rtds_crypto_prices` | `rtds_crypto_prices` | 独立的 RTDS 加密行情，沿用原有共享参考价权限 |
 | `cex_alpha_1s` | `cex_leadlag_dvol` | 附赠的逐秒跨所参考价 |
 | `cross_venue_1s` | `cross_venue/crypto_updown` | 跨平台涨跌数据，须有相应授权 |
 | `quality_manifest` | `meta/quality_manifest` | 按平台和月份分区的质量报告 |
@@ -129,7 +130,7 @@ description: 用 Millibook HTTP API 或 quant_sync.py 查卡并同步 Polymarket
       "download_until": {"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]},
       "authorized_ranges": {"type":"array","items":{"type":"array","items":{"type":"string","format":"date","pattern":"^\\d{4}-\\d{2}-\\d{2}$"},"minItems":2,"maxItems":2}}
     }},
-    "kind": {"enum":["markets","book_1s","book_ms_delta","trades","activity","oracle_twap","cex_alpha_1s","cross_venue_1s","quality_manifest"]},
+    "kind": {"enum":["markets","book_1s","book_ms_delta","trades","activity","oracle_twap","rtds_crypto_prices","cex_alpha_1s","cross_venue_1s","quality_manifest"]},
     "quota": {"type":"object","required":["daily_file_sign_cap","daily_total_sign_cap","total_signed_today","remaining_today","max_concurrent_ips","active_ip_window_sec","max_ips_24h"],"properties": {
       "daily_file_sign_cap": {"type":"integer","minimum":0},
       "daily_total_sign_cap": {"type":"integer","minimum":0},
@@ -248,10 +249,41 @@ data/canon/
 
 - 市场、秒级盘口、逐笔成交与参考价最早始于 2026-03-10，钱包交割始于 2026-04-13，毫秒增量始于 2026-04-21。套餐连续录制基线为 2026-05-01，早期归档不改变授权。涨跌盘 1h、1d 从 2026-10-20 官方开盘起收录。跨所附赠参考从 2026-12-09 开始。实际覆盖按市场查询。
 - 英国伦敦近源主采（~5ms）与芬兰异地独立备采。启用原生序号后用双源位置去重、补缺和断号检测。零人工插值。每日约 00:20 UTC 开始合表。结合可用的每日 quality_manifest、GET /v1/quality 发布及缺口说明、GET /v1/coverage 文件日期核查。文件存在不保证逐事件连续。
-- 适用的短周期 Chainlink 涨跌盘在 2026-09-10 01:28 UTC 前取整秒瞬时价，`final >= strike` 判 UP，随后使用 60s TWAP。1h、1d 和 Strike 逐场读 `oracle_source`、`settlement_regime`、`tie_rule`、`twap_window_sec`，区分 Binance 与 Chainlink。备用源、沿用值或不足整窗的数据不能替代官方结算源。时间加权按实际持续时间复核。UMA 事件严格区分 closedTime 和 resolvedTime，不套用加密涨跌规则。
+- 逐场读取 `markets.oracle_source`、`settlement_regime`、`twap_window_sec` 和 `tie_rule`。按 UTC 开盘时间，Chainlink 涨跌盘至 2026-08-06 采用 `CHAINLINK_SPOT`（0 秒）。2026-08-07 至 08-13 的 5m 使用 `CHAINLINK_TWAP30`（30 秒），15m 和 4h 使用 `CHAINLINK_TWAP60`（60 秒）。2026-08-14 起这三个周期采用 60s TWAP。2026-11-30 13:48 UTC 起标为 `POLYBOLT_CHAINLINK_TWAP60`，窗口仍为 60 秒。具体规则以单场配置为准。1h、1d 和 Strike 需区分 Binance 与 Chainlink。UMA 事件区分 closedTime 和 resolvedTime。
+- `twap_30s` 与 `twap_60s` **仅收录官方公开频道真实推送的原生观测值，零人工插值、零预计算混填**。自 2026-08-07 合约切换 TWAP 结算至 2026-09-09 13:46:47 UTC（BTC 首条原生 60s TWAP）前，公开频道仅推送 1Hz Chainlink 现价（`spot_or_oracle_price`），因此该区间 `twap_30s`、`twap_60s` 与 `twap_vs_spot_bps` 严格保留 `null`。回测标准用法：① 精确官方开盘基准价、收盘结算价与胜负结果直接读取 `markets` 的 `price_to_beat`、`settlement_price`、`settlement_outcome`；② 盘中特征如需逐秒近似均价，对同表 `spot_or_oracle_price` 在 `[T-W, T)`（不含当前秒 `T`，`W=30` 或 `60`，现价断流超过 `30s` 置空防失真）做阶梯时间加权计算。完整注意事项与 FAQ 见 [FAQ.zh-CN.md](https://millibook.com/FAQ.zh-CN.md)。市场存在不代表有成交。2026-07-17 02:15 UTC 的 ETH 15m 尚未找到官方市场记录。
+
+```sql
+-- 对同表 1Hz Chainlink 现价按 [T-60, T) 计算阶梯时间加权均价（W=30 时改为 30 与 29 PRECEDING）。
+-- 零点附近请一并读取相邻 UTC 日；任意现价断流超过 30 秒时返回 NULL。
+WITH spot AS (
+  SELECT coin, ts_s, spot_or_oracle_price AS px
+  FROM read_parquet('data/canon/shared_ref/oracle_prices/BTC/*.parquet')
+  WHERE source IN ('RTDS_CHAINLINK', 'POLYBOLT_CHAINLINK') AND NOT is_carried_forward AND spot_or_oracle_price IS NOT NULL
+), grid AS (
+  SELECT b.coin, gs.ts_s FROM (SELECT coin, min(ts_s) s0, max(ts_s) s1 FROM spot GROUP BY coin) b, generate_series(b.s0, b.s1, 1) gs(ts_s)
+), step AS (
+  SELECT g.coin, g.ts_s, CASE WHEN s.ts_s IS NOT NULL AND g.ts_s - s.ts_s <= 30 THEN s.px END AS px_step
+  FROM grid g ASOF LEFT JOIN spot s ON g.coin = s.coin AND g.ts_s >= s.ts_s
+)
+SELECT coin, ts_s + 1 AS target_ts_s,
+       CASE WHEN count(px_step) OVER w = 60 THEN avg(px_step) OVER w END AS approx_twap
+FROM step WINDOW w AS (PARTITION BY coin ORDER BY ts_s ROWS BETWEEN 59 PRECEDING AND CURRENT ROW);
+```
+
+```python
+# Polars 等价实现（[T-W, T) 不含当前秒；断流超过 max_gap_s 置 null）：
+def approx_twap(df: pl.DataFrame, window_s: int = 60, max_gap_s: int = 30) -> pl.DataFrame:
+    spot = df.filter(pl.col("source").is_in(["RTDS_CHAINLINK", "POLYBOLT_CHAINLINK"]) & ~pl.col("is_carried_forward") & pl.col("spot_or_oracle_price").is_not_null()).sort(["coin", "ts_s"])
+    out = []
+    for (coin,), g in spot.group_by(["coin"], maintain_order=True):
+        grid = pl.DataFrame({"coin": coin, "ts_s": pl.int_range(int(g["ts_s"].min()), int(g["ts_s"].max()) + 1, eager=True)})
+        out.append(grid.join_asof(g.select(["ts_s", pl.col("spot_or_oracle_price").alias("px")]), on="ts_s", strategy="backward", tolerance=max_gap_s).with_columns([pl.col("px").rolling_mean(window_size=window_s, min_samples=window_s).alias("approx_twap"), (pl.col("ts_s") + 1).alias("target_ts_s")]).select(["coin", "target_ts_s", "approx_twap"]))
+    return pl.concat(out)
+```
 - 对 `POLYBOLT_CHAINLINK_TWAP60`，先核对该场价格来源和 60 秒窗口。只用 `oracle_prices` 中 `source = POLYBOLT_CHAINLINK` 且 `is_carried_forward = false` 的记录，按 `coin` 与 `ts_s * 1000 = open_ts_ms` 或 `close_ts_ms` 关联。用该秒的 `twap_60s` 分别复核 `price_to_beat` 和 `settlement_price`。不向前取一秒，不用现价的算术均值替代。现价与均价只到一侧时，另一侧和价差均留空。
 - 2026-12-18 的 BTC 样本包含 86,400 秒原生现价与同秒 TWAP。288 个开盘价和 287 个可比收盘价都在 `max(1e-12, abs(官方值) * 1e-12)` 容差内吻合。末场于次日 UTC 00:00 收盘，超出样本。重连时可能收到更早的观测，回放按 `recv_ts_ns` 判断何时可见，结果标签按 `resolved_ts_ms` 使用。
-- `RTDS_CHAINLINK` 为早期 Chainlink 源，`RTDS_CRYPTO_PRICES` 为独立加密行情。`BINANCE_VISION_1M_FALLBACK` 是分钟参考，`BINANCE_INDEX_CB_FALLBACK` 是交易所参考价。备用参考不能复核 Chainlink 结算。2026-11-30 13:48 至 2026-12-14 08:52 UTC 前后的切换期以及后续中断时段，按行查看 `source` 和[逐日覆盖](https://millibook.com/quality#oracle-coverage)。
+- 加密行情类型 `oracle_twap` 对应 `canon/shared_ref/oracle_prices/{COIN}/{day}.parquet`，其中的 Chainlink 来源为 `RTDS_CHAINLINK` 或 `POLYBOLT_CHAINLINK`。按结算窗口匹配 `spot_or_oracle_price`、`twap_30s` 或 `twap_60s`。零点附近读取相邻日，按官方 `ts_s` 对齐。`RTDS_CRYPTO_PRICES` 独立存放在 `canon/shared_ref/rtds_crypto_prices/{COIN}/{day}.parquet`，类型为 `rtds_crypto_prices`。4 月 HYPE 有 3 个跨日重叠秒，其中 2 个价格不同，保留独立接收时刻。不能混入 Chainlink 结算。
+- 已有共享参考价及 `oracle_twap` 权限的卡可在原授权范围内读取独立行情。沿用原下载目录运行 `python3 quant_sync.py --out ./data --kinds markets oracle_twap rtds_crypto_prices --verify-sha256`，共享表请省略 venues 和 periods。旧文件中的 `BINANCE_VISION_1M_FALLBACK` 分钟参考、`BINANCE_INDEX_CB_FALLBACK` 交易所参考均不适用于 Chainlink 结算。2026-11-30 13:48 至 2026-12-14 08:52 UTC 切换期已回填，HYPE 12 月 1–8 日的八份日表均已收录。参见[逐日覆盖和缺项](https://millibook.com/quality#oracle-coverage)。
 
 ## 6. 付费同步与恢复
 
@@ -275,7 +307,7 @@ python3 quant_sync.py --out ./data --verify-sha256
 - 链接通常最多 175 秒。相同出口同文件首次扣额起 900 秒内最多 50 次免扣重签。租约不延长授权。Range 请求只有在 206 且偏移与文件版本一致时才追加。200 从头下载。过期重新签名，连续出错则停止。同目录重跑 `--verify-sha256`，有摘要时核验。
 - 检查 `purchased_dates`、`bound_dates` 和 `expires_at`。动态套餐 14 天补下载期只能重拉原区间。丢盘或换机时在授权到期前重跑相同同步。静态包按各自提取截止时间执行。
 
-[使用指南](https://millibook.com/docs#agent) · [数据覆盖](https://millibook.com/quality) · [English](https://millibook.com/SKILL.md)
+[使用指南](https://millibook.com/docs#agent) · [数据覆盖](https://millibook.com/quality) · [注意事项与 FAQ](https://millibook.com/FAQ.zh-CN.md) · [English](https://millibook.com/SKILL.md)
 
 ## 7. 原生字段顺序
 
@@ -309,7 +341,7 @@ domain venue coin period market_id condition_or_series_id token_id trade_id exch
 domain venue coin period market_id slug event_slug condition_or_series_id token_id trade_id exchange_ts_ms recv_ts_ns outcome_label outcome_index taker_side price size notional tx_hash proxy_wallet pseudonym
 ```
 
-### oracle_prices | 参考行情
+### oracle_prices | Chainlink 参考行情
 
 ```text
 domain venue coin ts_s exchange_ts_ms recv_ts_ns spot_or_oracle_price full_accuracy_value raw_scale_decimals twap_60s twap_30s twap_vs_spot_bps is_carried_forward open high low close source

@@ -73,4 +73,4 @@ python3 examples/02_depth_and_spread_profile.py
 
 两种数据都放在 `data/canon/`，研究代码无需改动，按套餐选已授权的表。示例也可用 `--data` 读取旧扁平 BTC 目录。原有兼容文件不进入两个发布包。样本与付费文件分开存放，严禁公开卡密、签名链接和授权数据。
 
-[中文 Skill](.agents/skills/millibook-polymarket-data/SKILL.zh-CN.md) · [模型参考](llms.txt) · [HTTP API](https://millibook.com/docs#api) · [数据说明](DATA.md) · [代码 MIT 协议](LICENSE)
+[中文 Skill](.agents/skills/millibook-polymarket-data/SKILL.zh-CN.md) · [注意事项与 FAQ](FAQ.zh-CN.md) · [模型参考](llms.txt) · [HTTP API](https://millibook.com/docs#api) · [数据说明](DATA.md) · [代码 MIT 协议](LICENSE)
