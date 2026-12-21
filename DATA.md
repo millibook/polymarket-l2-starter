@@ -66,9 +66,11 @@ point-in-time simulation also require recv_ts_ns at or before the decision clock
 
 All 288 BTC 5m markets have a resolution timestamp. Use `settlement_outcome` only after `resolved_ts_ms`. Check the market's `oracle_source`, `settlement_regime`, `twap_window_sec` and `tie_rule` before comparing prices.
 
-The BTC `oracle_prices` file is the same 2026-12-18 UTC partition as the licensed archive. All 86,400 observations contain both native Chainlink spot and the official 60-second TWAP for that second. The replay package contains 300 of those seconds. No forward-filled or fallback observations are included. `twap_30s` is null when the native 30-second feed is absent.
+Lite and All use the full 2026-12-18 UTC BTC `oracle_prices` partition. All 86,400 observations contain both native Chainlink spot and the official 60-second TWAP for that second. No forward-filled or fallback observations are included. `twap_30s` is null when the native 30-second feed is absent.
 
-Join the TWAP on coin and the exact UTC boundary, with `ts_s * 1000 = open_ts_ms` for `price_to_beat` and `ts_s * 1000 = close_ts_ms` for `settlement_price`. The trading interval excludes the closing tick. A separate boundary check needs that tick. The daily excerpt matches all 288 opens and 287 comparable closes within `max(1e-12, abs(official) * 1e-12)`. The last close falls at midnight on December 19. The quick excerpt also ends just before its closing tick. Leave unavailable prices null.
+Pro includes **901 consecutive oracle observations** from 21:30:00 through 21:45:00 UTC, inclusive. The first 900 seconds cover trading. The last observation lets you check the third close. All three opening and all three closing TWAPs match the corresponding market values. The 300-second excerpt mentioned in the embedded settlement notes belongs to the previous standalone Quick sample. The current `quick` alias selects Pro.
+
+Join the TWAP on coin and the exact UTC boundary, with `ts_s * 1000 = open_ts_ms` for `price_to_beat` and `ts_s * 1000 = close_ts_ms` for `settlement_price`. The trading interval excludes the closing tick. A separate boundary check needs that tick. The daily excerpt matches all 288 opens and 287 comparable closes within `max(1e-12, abs(official) * 1e-12)`. The last close falls at midnight on December 19. Leave the unavailable closing price null when joining that daily partition.
 
 An earlier event recovered on reconnect becomes visible only when the message arrives. `recv_ts_ns` records the later receipt when both sides are present. A one-sided observation never borrows the other side from another second. A local average of spot prices cannot reproduce the published TWAP.
 

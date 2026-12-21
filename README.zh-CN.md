@@ -45,6 +45,8 @@ python3 examples/05_preopen_replay.py
 
 `quick` 是 `pro` 的兼容别名。解压 Pro 或合集后双击 `start.html`，无需联网。新版脚本先走官网，校验失败会尝试同版本 GitHub 镜像。指定 `--source github` 或 `--source direct` 可单选渠道。
 
+Pro 的 Chainlink 表包含 21:30:00 至 21:45:00 UTC 的 901 条逐秒记录，含第三场收盘秒。包内结算段的 300 秒指旧版 Quick。详见[结算说明](DATA.md#settlement)。
+
 每场按 `[open_ts_ms - 180_000, close_ts_ms)` 读取。各方向从开盘前首张 `SNAPSHOT` 建簿，按原生序号推进到 T=0。盘中统计单独过滤 `open_ts_ms <= exchange_ts_ms < close_ts_ms`。按交易所时间，两个方向各有 99 个买卖档位。4 条盘前消息在开盘后才到达，模拟时按 `recv_ts_ns` 判断可见性。
 
 [数据说明](DATA.md) 区分前值与异步报价检查。520 条首张锚点前的事件保留但不建簿，1,934 条派生字段修正可通过 `data/level_changes.csv` 逐条核查。全段严格回放前值零冲突，同市场同 epoch 原生序号零跳号。

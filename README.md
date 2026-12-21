@@ -45,6 +45,8 @@ Run any archive on its own. The official site and GitHub serve identical files.
 
 `quick` is an alias for `pro`. Open `start.html` in Pro or All offline. The client tries the official service and falls back to matching GitHub assets. Select one source with `--source direct` or `--source github`.
 
+Pro includes 901 Chainlink seconds from 21:30:00 through 21:45:00 UTC, including the third close. The 300-second figure in the packaged settlement notes refers to the previous Quick sample. See the [corrected settlement notes](DATA.md#settlement).
+
 Read `[open_ts_ms - 180_000, close_ts_ms)` per market. Begin each outcome at the first complete pre-open `SNAPSHOT` and replay to T=0. For in-play statistics filter `open_ts_ms <= exchange_ts_ms < close_ts_ms`. At the open each outcome has 99 bid and ask levels combined on the exchange clock. Four messages arrived after the open. Use `recv_ts_ns` to check visibility in a simulation.
 
 [DATA.md](DATA.md) separates quantity checks from asynchronous quote comparisons. The 520 updates before the first anchors remain unanchored. Check all 1,934 derived-field corrections in `data/level_changes.csv`. Strict replay gives zero previous-size conflicts and zero native sequence jumps within a market and epoch.
