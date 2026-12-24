@@ -10,7 +10,12 @@ The All archive contains all 21 Parquet partitions, including the pre-open sampl
 
 * Lite and All contain the full BTC 5m day. There are 288 markets, 172,800 outcome
   snapshots, 630,433 trades and 86,400 rows in each reference table. Match trades
-  by market and filter their timestamps before counting in-play activity.
+  by market and filter their timestamps before counting in-play activity. In
+  `book_snapshots_1s`, `ts_s` labels the `[ts_s, ts_s + 1s)` one-second bucket
+  (`recv_ts_ns == ts_s * 1e9` is the bucket open label while `exchange_ts_ms` records
+  the last book update inside that second, median `+998ms`); causal decision checks at
+  clock `t` must only read completed prior buckets (`(ts_s + 1) * 1e9 <= t`) or use
+  millisecond `book_deltas.recv_ts_ns` for sub-second timing.
 * Pro and All contain three BTC books at 21:30, 21:35 and 21:40. Pro supplies
   three matching markets, their in-play trades, 1,800 one-second snapshots,
   900 CEX seconds and 901 oracle seconds including the final close.

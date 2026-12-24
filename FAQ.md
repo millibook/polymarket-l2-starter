@@ -147,7 +147,7 @@ Running python3 quant_sync.py --status inspects your license only; it never acti
 
 ## 7. How do I prevent look-ahead bias and order-book desynchronization in backtests?
 
-Point-in-time visibility: exchange_ts_ms marks event time, while recv_ts_ns marks physical receipt. Features may use only rows received at or before the decision clock; keep nanosecond timestamps as integers.
+Point-in-time visibility: exchange_ts_ms marks event time, while recv_ts_ns marks physical receipt on event streams (`book_deltas`, `trades`, `oracle_prices`, `cex_leadlag_dvol`). On `book_snapshots_1s`, `ts_s` and `recv_ts_ns == ts_s * 1e9` label the start of the `[ts_s, ts_s + 1s)` bucket whose `exchange_ts_ms` closes near `ts_s + 998ms`, so a completed one-second bucket becomes usable only after `(ts_s + 1) * 1e9` (plus feed transit). Keep nanosecond timestamps as integers.
 
 Outcome anti-leakage: close_ts_ms is not final resolution. Exclude settlement_outcome and settlement_price whenever resolved_ts_ms is null or in the future.
 

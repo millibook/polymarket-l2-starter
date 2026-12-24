@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 460" width="1120" height="460">
+<defs><style>
+text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.title { font-size: 16px; font-weight: 700; fill: #0F172A; }
+.subtitle { font-size: 11.5px; fill: #64748B; }
+.panel-title { font-size: 13px; font-weight: 600; fill: #0F172A; }
+.axis-lbl { font-size: 10.5px; fill: #64748B; }
+.tick { font-size: 10px; fill: #64748B; }
+.val { font-size: 10px; font-weight: 600; }
+.legend { font-size: 10.5px; fill: #334155; }
+.src { font-size: 9.5px; fill: #94A3B8; }
+</style></defs>
+<rect x="1" y="1" width="1118" height="458" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+<text x="34" y="34" class="title">Final 60 Seconds Truth: Spot Close vs Chainlink 60s TWAP Settlement</text>
+<text x="34" y="52" class="subtitle">287/288 comparable BTC 5m rounds · 23 flips (8.01%) vs price_to_beat · 37 flips (12.89%) vs open spot</text>
+<line x1="560" y1="74" x2="560" y2="412" stroke="#E2E8F0" stroke-width="1"/>
+<text x="34" y="84" class="panel-title">A. Flip Rate by |Close Spot − price_to_beat| Distance</text>
+<line x1="76" y1="372.0" x2="526" y2="372.0" stroke="#475569" stroke-width="1.2"/>
+<text x="68" y="375.5" text-anchor="end" class="tick">0%</text>
+<line x1="76" y1="315.9" x2="526" y2="315.9" stroke="#F1F5F9" stroke-width="1"/>
+<text x="68" y="319.4" text-anchor="end" class="tick">10%</text>
+<line x1="76" y1="259.8" x2="526" y2="259.8" stroke="#F1F5F9" stroke-width="1"/>
+<text x="68" y="263.3" text-anchor="end" class="tick">20%</text>
+<line x1="76" y1="203.7" x2="526" y2="203.7" stroke="#F1F5F9" stroke-width="1"/>
+<text x="68" y="207.2" text-anchor="end" class="tick">30%</text>
+<line x1="76" y1="147.7" x2="526" y2="147.7" stroke="#F1F5F9" stroke-width="1"/>
+<text x="68" y="151.2" text-anchor="end" class="tick">40%</text>
+<text x="24" y="243.0" text-anchor="middle" class="axis-lbl" transform="rotate(-90 24 243.0)">Settlement Flip Rate (%)</text>
+<text x="301.0" y="408" text-anchor="middle" class="axis-lbl">|Close Chainlink Spot − price_to_beat| (bps)</text>
+<rect x="94.0" y="156.3" width="54" height="215.7" rx="3" fill="#DC2626"/>
+<text x="121.0" y="140.3" text-anchor="middle" class="val" fill="#991B1B">38.5%</text>
+<text x="121.0" y="152.3" text-anchor="middle" class="tick">10/26</text>
+<text x="121.0" y="388" text-anchor="middle" class="tick">0–2</text>
+<rect x="184.0" y="220.4" width="54" height="151.6" rx="3" fill="#DC2626"/>
+<text x="211.0" y="204.4" text-anchor="middle" class="val" fill="#991B1B">27.0%</text>
+<text x="211.0" y="216.4" text-anchor="middle" class="tick">10/37</text>
+<text x="211.0" y="388" text-anchor="middle" class="tick">2–5</text>
+<rect x="274.0" y="361.8" width="54" height="10.2" rx="3" fill="#94A3B8"/>
+<text x="301.0" y="345.8" text-anchor="middle" class="val" fill="#475569">1.8%</text>
+<text x="301.0" y="357.8" text-anchor="middle" class="tick">1/55</text>
+<text x="301.0" y="388" text-anchor="middle" class="tick">5–10</text>
+<rect x="364.0" y="358.5" width="54" height="13.5" rx="3" fill="#94A3B8"/>
+<text x="391.0" y="342.5" text-anchor="middle" class="val" fill="#475569">2.4%</text>
+<text x="391.0" y="354.5" text-anchor="middle" class="tick">2/83</text>
+<text x="391.0" y="388" text-anchor="middle" class="tick">10–20</text>
+<line x1="454.0" y1="371.0" x2="508.0" y2="371.0" stroke="#94A3B8" stroke-width="2"/>
+<text x="481.0" y="356.0" text-anchor="middle" class="val" fill="#475569">0.0%</text>
+<text x="481.0" y="368.0" text-anchor="middle" class="tick">0/86</text>
+<text x="481.0" y="388" text-anchor="middle" class="tick">>20</text>
+<path d="M 86.8 118 L 86.8 110 L 245.2 110 L 245.2 118" fill="none" stroke="#DC2626" stroke-width="1.3"/>
+<rect x="76.0" y="94" width="180" height="16" rx="3" fill="#FEF2F2"/>
+<text x="166.0" y="105.5" text-anchor="middle" style="font-size:9.8px;font-weight:600;fill:#991B1B;">≤ 5 bps: 20/63 flipped (31.7%)</text>
+<text x="588" y="84" class="panel-title">B. Final-60s Direction Match (oracle.recv_ts_ns ≤ T − k)</text>
+<line x1="626" y1="372.0" x2="1086" y2="372.0" stroke="#F1F5F9" stroke-width="1"/>
+<text x="618" y="375.5" text-anchor="end" class="tick">90%</text>
+<line x1="626" y1="325.1" x2="1086" y2="325.1" stroke="#F1F5F9" stroke-width="1"/>
+<text x="618" y="328.6" text-anchor="end" class="tick">92%</text>
+<line x1="626" y1="278.2" x2="1086" y2="278.2" stroke="#F1F5F9" stroke-width="1"/>
+<text x="618" y="281.7" text-anchor="end" class="tick">94%</text>
+<line x1="626" y1="231.3" x2="1086" y2="231.3" stroke="#F1F5F9" stroke-width="1"/>
+<text x="618" y="234.8" text-anchor="end" class="tick">96%</text>
+<line x1="626" y1="184.4" x2="1086" y2="184.4" stroke="#F1F5F9" stroke-width="1"/>
+<text x="618" y="187.9" text-anchor="end" class="tick">98%</text>
+<line x1="626" y1="137.5" x2="1086" y2="137.5" stroke="#F1F5F9" stroke-width="1"/>
+<text x="618" y="141.0" text-anchor="end" class="tick">100%</text>
+<line x1="626.0" y1="372" x2="626.0" y2="376" stroke="#94A3B8" stroke-width="1"/>
+<text x="626.0" y="388" text-anchor="middle" class="tick">T−60s</text>
+<line x1="742.9" y1="372" x2="742.9" y2="376" stroke="#94A3B8" stroke-width="1"/>
+<text x="742.9" y="388" text-anchor="middle" class="tick">T−45s</text>
+<line x1="859.9" y1="372" x2="859.9" y2="376" stroke="#94A3B8" stroke-width="1"/>
+<text x="859.9" y="388" text-anchor="middle" class="tick">T−30s</text>
+<line x1="976.8" y1="372" x2="976.8" y2="376" stroke="#94A3B8" stroke-width="1"/>
+<text x="976.8" y="388" text-anchor="middle" class="tick">T−15s</text>
+<line x1="1015.8" y1="372" x2="1015.8" y2="376" stroke="#94A3B8" stroke-width="1"/>
+<text x="1015.8" y="388" text-anchor="middle" class="tick">T−10s</text>
+<line x1="1054.8" y1="372" x2="1054.8" y2="376" stroke="#94A3B8" stroke-width="1"/>
+<text x="1054.8" y="388" text-anchor="middle" class="tick">T−5s</text>
+<line x1="1086.0" y1="372" x2="1086.0" y2="376" stroke="#94A3B8" stroke-width="1"/>
+<text x="1086.0" y="388" text-anchor="middle" class="tick">T−1s</text>
+<text x="856.0" y="408" text-anchor="middle" class="axis-lbl">Decision Clock Before Market Close (UTC)</text>
+<text x="584" y="243.0" text-anchor="middle" class="axis-lbl" transform="rotate(-90 584 243.0)">Direction Match vs Official Outcome (%)</text>
+<line x1="976.8" y1="114" x2="976.8" y2="372" stroke="#059669" stroke-width="1.2" stroke-dasharray="4,3"/>
+<rect x="912.8" y="96" width="128" height="16" rx="3" fill="#ECFDF5"/>
+<text x="976.8" y="107.5" text-anchor="middle" style="font-size:9.5px;font-weight:600;fill:#047857;">T−15s · 44–45s observed</text>
+<polyline fill="none" stroke="#DC2626" stroke-width="2.4" stroke-linejoin="round" points="626.0,300.9 742.9,227.4 859.9,235.5 976.8,260.0 1015.8,268.2 1054.8,292.7 1086.0,292.7"/>
+<polyline fill="none" stroke="#059669" stroke-width="2.4" stroke-linejoin="round" points="626.0,300.9 742.9,227.4 859.9,178.3 976.8,162.0 1015.8,153.8 1054.8,153.8 1086.0,145.6"/>
+<circle cx="626.0" cy="300.9" r="3.4" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+<circle cx="626.0" cy="300.9" r="3.4" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<text x="628.0" y="317.9" text-anchor="start" class="val" fill="#047857" stroke="#FFFFFF" stroke-width="3" paint-order="stroke">93.03%</text>
+<circle cx="742.9" cy="227.4" r="3.4" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+<circle cx="742.9" cy="227.4" r="3.4" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<circle cx="859.9" cy="235.5" r="3.4" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+<circle cx="859.9" cy="178.3" r="3.4" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<text x="859.9" y="168.3" text-anchor="middle" class="val" fill="#047857" stroke="#FFFFFF" stroke-width="3" paint-order="stroke">98.26%</text>
+<circle cx="976.8" cy="260.0" r="3.4" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+<circle cx="976.8" cy="162.0" r="3.4" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<text x="976.8" y="152.0" text-anchor="middle" class="val" fill="#047857" stroke="#FFFFFF" stroke-width="3" paint-order="stroke">98.95%</text>
+<text x="976.8" y="276.0" text-anchor="middle" class="val" fill="#B91C1C" stroke="#FFFFFF" stroke-width="3" paint-order="stroke">94.77%</text>
+<circle cx="1015.8" cy="268.2" r="3.4" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+<circle cx="1015.8" cy="153.8" r="3.4" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<circle cx="1054.8" cy="292.7" r="3.4" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+<circle cx="1054.8" cy="153.8" r="3.4" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<text x="1052.8" y="169.8" text-anchor="end" class="val" fill="#047857" stroke="#FFFFFF" stroke-width="3" paint-order="stroke">99.30%</text>
+<circle cx="1086.0" cy="292.7" r="3.4" fill="#FFFFFF" stroke="#DC2626" stroke-width="2"/>
+<circle cx="1086.0" cy="145.6" r="3.4" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+<text x="1084.0" y="134.6" text-anchor="end" class="val" fill="#047857" stroke="#FFFFFF" stroke-width="3" paint-order="stroke">99.65%</text>
+<text x="1084.0" y="308.7" text-anchor="end" class="val" fill="#B91C1C" stroke="#FFFFFF" stroke-width="3" paint-order="stroke">93.38%</text>
+<line x1="616" y1="420" x2="636" y2="420" stroke="#059669" stroke-width="2.4"/>
+<text x="642" y="423.5" class="legend">Observed-Spot Window Extrapolation</text>
+<line x1="868" y1="420" x2="888" y2="420" stroke="#DC2626" stroke-width="2.4"/>
+<text x="894" y="423.5" class="legend">Current Chainlink Spot Only</text>
+<text x="1090" y="444" text-anchor="end" class="src">Source: Millibook Public Sample · 2026-12-18 UTC · POLYBOLT_CHAINLINK_TWAP60</text>
+</svg>

@@ -147,7 +147,7 @@ Polymarket 盘口在 open_ts_ms 前即开放挂单。若直接从 T=0 截取 boo
 
 ## 7. 回测时如何避免未来信息泄露与盘口断号错位？
 
-时间可见性：exchange_ts_ms 表示事件发生时刻，recv_ts_ns 表示采集机物理接收时刻；决策特征仅可使用 recv_ts_ns 不晚于决策时刻的记录，纳秒整数严禁转浮点排序。
+时间可见性：在逐笔与逐事件流（`book_deltas`、`trades`、`oracle_prices`、`cex_leadlag_dvol`）中，`exchange_ts_ms` 表示事件发生时刻，`recv_ts_ns` 表示采集机物理接收时刻；在秒级聚合表 `book_snapshots_1s` 中，`ts_s` 与 `recv_ts_ns == ts_s * 1e9` 为 `[ts_s, ts_s + 1s)` 整秒桶起点标签（桶内末次 `exchange_ts_ms` 中位在 `+998ms`），整秒快照仅在该秒结束 `(ts_s + 1) * 1e9` 之后才可视作已完成桶。纳秒整数严禁转浮点排序。
 
 结算防泄露：close_ts_ms 不等于确权时刻，仅当 resolved_ts_ms 不为空且不晚于决策时刻，才可使用 settlement_outcome 与 settlement_price。
 

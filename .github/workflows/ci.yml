@@ -25,5 +25,10 @@ jobs:
       - run: python examples/01_reconstruct_l2_book.py
       - run: python examples/02_depth_and_spread_profile.py
       - run: python examples/03_duckdb_settlement_join.py
+      - run: python examples/04_wallet_activity.py
+      - run: python examples/05_preopen_replay.py
+      - run: python examples/06_latency_and_fee_reality_check.py
+      - run: python examples/07_twap_vs_spot_settlement_flips.py
+      - run: python examples/08_smart_money_copy_slippage.py
       - run: python scripts/prepare_github_release.py
       - run: cd dist/release && sha256sum -c SHA256SUMS.txt

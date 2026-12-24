@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 460" width="1120" height="460">
+<defs><style>
+text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.title { font-size: 16px; font-weight: 700; fill: #0F172A; }
+.subtitle { font-size: 11.5px; fill: #64748B; }
+.panel-title { font-size: 13px; font-weight: 600; fill: #0F172A; }
+.axis-lbl { font-size: 10.5px; fill: #64748B; }
+.tick { font-size: 10px; fill: #64748B; }
+.val { font-size: 9.8px; font-weight: 600; }
+.legend { font-size: 10.5px; fill: #334155; }
+.src { font-size: 9.5px; fill: #94A3B8; }
+</style></defs>
+<rect x="1" y="1" width="1118" height="458" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+<text x="34" y="34" class="title">Post-Block Quote Drift Across Stratified De-Identified Wallet Fills</text>
+<text x="34" y="52" class="subtitle">Stratified excerpt: 5,000 fills (1,282 aliases, 5x1,000 domains) · Paired BTC 5m n=401/462 · Ex-post descriptive profiles</text>
+<line x1="560" y1="74" x2="560" y2="412" stroke="#E2E8F0" stroke-width="1"/>
+<text x="34" y="84" class="panel-title">A. Fill Price vs 1s Book Mid by Actual Exchange Clock Offset</text>
+<line x1="76" y1="356.0" x2="526" y2="356.0" stroke="#475569" stroke-width="1.2"/>
+<text x="68" y="359.5" text-anchor="end" class="tick">0¢</text>
+<line x1="76" y1="298.4" x2="526" y2="298.4" stroke="#F1F5F9" stroke-width="1"/>
+<text x="68" y="301.9" text-anchor="end" class="tick">1¢</text>
+<line x1="76" y1="240.8" x2="526" y2="240.8" stroke="#F1F5F9" stroke-width="1"/>
+<text x="68" y="244.3" text-anchor="end" class="tick">2¢</text>
+<line x1="76" y1="183.1" x2="526" y2="183.1" stroke="#F1F5F9" stroke-width="1"/>
+<text x="68" y="186.6" text-anchor="end" class="tick">3¢</text>
+<line x1="76" y1="125.5" x2="526" y2="125.5" stroke="#F1F5F9" stroke-width="1"/>
+<text x="68" y="129.0" text-anchor="end" class="tick">4¢</text>
+<line x1="86.7" y1="356" x2="86.7" y2="360" stroke="#94A3B8" stroke-width="1"/>
+<text x="86.7" y="372" text-anchor="middle" class="tick">-3s</text>
+<line x1="140.3" y1="356" x2="140.3" y2="360" stroke="#94A3B8" stroke-width="1"/>
+<text x="140.3" y="372" text-anchor="middle" class="tick">-2s</text>
+<line x1="193.9" y1="356" x2="193.9" y2="360" stroke="#94A3B8" stroke-width="1"/>
+<text x="193.9" y="372" text-anchor="middle" class="tick">-1s</text>
+<line x1="247.4" y1="356" x2="247.4" y2="360" stroke="#94A3B8" stroke-width="1"/>
+<text x="247.4" y="372" text-anchor="middle" class="tick">0s</text>
+<line x1="301.0" y1="356" x2="301.0" y2="360" stroke="#94A3B8" stroke-width="1"/>
+<text x="301.0" y="372" text-anchor="middle" class="tick">+1s</text>
+<line x1="354.6" y1="356" x2="354.6" y2="360" stroke="#94A3B8" stroke-width="1"/>
+<text x="354.6" y="372" text-anchor="middle" class="tick">+2s</text>
+<line x1="408.1" y1="356" x2="408.1" y2="360" stroke="#94A3B8" stroke-width="1"/>
+<text x="408.1" y="372" text-anchor="middle" class="tick">+3s</text>
+<line x1="515.3" y1="356" x2="515.3" y2="360" stroke="#94A3B8" stroke-width="1"/>
+<text x="515.3" y="372" text-anchor="middle" class="tick">+5s</text>
+<text x="301.0" y="389" text-anchor="middle" class="axis-lbl">Median (Book exchange_ts_ms − On-Chain Block Timestamp)</text>
+<text x="24" y="235.0" text-anchor="middle" class="axis-lbl" transform="rotate(-90 24 235.0)">Median |Fill − Book Mid| (¢)</text>
+<line x1="247.4" y1="114" x2="247.4" y2="356" stroke="#D97706" stroke-width="1.2" stroke-dasharray="4,3"/>
+<rect x="191.4" y="96" width="112" height="16" rx="3" fill="#FEF3C7"/>
+<text x="247.4" y="107.5" text-anchor="middle" style="font-size:9.5px;font-weight:600;fill:#B45309;">Block ts (0.0s)</text>
+<rect x="134.3" y="114" width="65.6" height="242" fill="#ECFDF5" opacity="0.7"/>
+<text x="167.1" y="128" text-anchor="middle" style="font-size:9px;font-weight:600;fill:#047857;">Pre-Block Match</text>
+<polyline fill="none" stroke="#2563EB" stroke-width="2.5" stroke-linejoin="round" points="86.7,212.0 140.2,269.6 193.8,327.2 247.4,327.2 300.9,269.6 354.5,237.9 408.1,212.0 515.2,154.3"/>
+<circle cx="86.7" cy="212.0" r="3.6" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<circle cx="140.2" cy="269.6" r="3.6" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<circle cx="193.8" cy="327.2" r="3.6" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<text x="193.8" y="342.2" text-anchor="middle" class="val" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="3" paint-order="stroke">0.50¢</text>
+<circle cx="247.4" cy="327.2" r="3.6" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<text x="247.4" y="342.2" text-anchor="middle" class="val" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="3" paint-order="stroke">0.50¢</text>
+<circle cx="300.9" cy="269.6" r="3.6" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<text x="306.9" y="259.6" text-anchor="start" class="val" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="3" paint-order="stroke">1.50¢</text>
+<circle cx="354.5" cy="237.9" r="3.6" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<text x="354.5" y="227.9" text-anchor="middle" class="val" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="3" paint-order="stroke">2.05¢</text>
+<circle cx="408.1" cy="212.0" r="3.6" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<text x="408.1" y="202.0" text-anchor="middle" class="val" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="3" paint-order="stroke">2.50¢</text>
+<circle cx="515.2" cy="154.3" r="3.6" fill="#FFFFFF" stroke="#2563EB" stroke-width="2"/>
+<text x="515.2" y="144.3" text-anchor="end" class="val" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="3" paint-order="stroke">3.50¢</text>
+<rect x="76" y="405" width="450" height="24" rx="4" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+<text x="301" y="421" text-anchor="middle" style="font-size:10px;font-weight:600;fill:#334155;">Stratified sample: 14.4% two-sided aliases (185/1,282) account for 54.6% of sample fills</text>
+<text x="588" y="84" class="panel-title">B. Ex-Post Fill Outcome vs Post-Block 1s BBO + Taker Fee</text>
+<line x1="626" y1="372.0" x2="1086" y2="372.0" stroke="#F1F5F9" stroke-width="1"/>
+<text x="618" y="375.5" text-anchor="end" class="tick">-3¢</text>
+<line x1="626" y1="330.4" x2="1086" y2="330.4" stroke="#F1F5F9" stroke-width="1"/>
+<text x="618" y="333.9" text-anchor="end" class="tick">-2¢</text>
+<line x1="626" y1="288.8" x2="1086" y2="288.8" stroke="#F1F5F9" stroke-width="1"/>
+<text x="618" y="292.3" text-anchor="end" class="tick">-1¢</text>
+<line x1="626" y1="247.2" x2="1086" y2="247.2" stroke="#475569" stroke-width="1.2"/>
+<text x="618" y="250.7" text-anchor="end" class="tick">+0¢</text>
+<line x1="626" y1="205.5" x2="1086" y2="205.5" stroke="#F1F5F9" stroke-width="1"/>
+<text x="618" y="209.0" text-anchor="end" class="tick">+1¢</text>
+<line x1="626" y1="163.9" x2="1086" y2="163.9" stroke="#F1F5F9" stroke-width="1"/>
+<text x="618" y="167.4" text-anchor="end" class="tick">+2¢</text>
+<line x1="626" y1="122.3" x2="1086" y2="122.3" stroke="#F1F5F9" stroke-width="1"/>
+<text x="618" y="125.8" text-anchor="end" class="tick">+3¢</text>
+<text x="584" y="243.0" text-anchor="middle" class="axis-lbl" transform="rotate(-90 584 243.0)">Mean Outcome Less Quote &amp; Fee (¢ / sh)</text>
+<rect x="651.7" y="194.9" width="30" height="52.3" rx="2.5" fill="#334155"/>
+<text x="666.7" y="189.9" text-anchor="middle" class="val" fill="#334155">+1.26¢</text>
+<rect x="687.7" y="247.2" width="30" height="12.0" rx="2.5" fill="#D97706"/>
+<text x="702.7" y="270.7" text-anchor="middle" class="val" fill="#D97706">-0.29¢</text>
+<rect x="723.7" y="247.2" width="30" height="5.8" rx="2.5" fill="#DC2626"/>
+<text x="738.7" y="264.5" text-anchor="middle" class="val" fill="#DC2626">-0.14¢</text>
+<text x="702.7" y="388" text-anchor="middle" class="tick">All Paired BTC 5m</text>
+<text x="702.7" y="401" text-anchor="middle" class="tick">(n=401)</text>
+<rect x="805.0" y="148.1" width="30" height="99.0" rx="2.5" fill="#334155"/>
+<text x="820.0" y="143.1" text-anchor="middle" class="val" fill="#334155">+2.38¢</text>
+<rect x="841.0" y="239.7" width="30" height="7.4" rx="2.5" fill="#D97706"/>
+<text x="856.0" y="234.7" text-anchor="middle" class="val" fill="#D97706">+0.18¢</text>
+<rect x="877.0" y="241.0" width="30" height="6.2" rx="2.5" fill="#DC2626"/>
+<text x="892.0" y="236.0" text-anchor="middle" class="val" fill="#DC2626">+0.15¢</text>
+<text x="856.0" y="388" text-anchor="middle" class="tick">Two-Sided Aliases</text>
+<text x="856.0" y="401" text-anchor="middle" class="tick">(n=164)</text>
+<rect x="958.3" y="227.2" width="30" height="19.9" rx="2.5" fill="#334155"/>
+<text x="973.3" y="222.2" text-anchor="middle" class="val" fill="#334155">+0.48¢</text>
+<rect x="994.3" y="247.2" width="30" height="25.5" rx="2.5" fill="#D97706"/>
+<text x="1009.3" y="284.2" text-anchor="middle" class="val" fill="#D97706">-0.61¢</text>
+<rect x="1030.3" y="247.2" width="30" height="14.1" rx="2.5" fill="#DC2626"/>
+<text x="1045.3" y="272.8" text-anchor="middle" class="val" fill="#DC2626">-0.34¢</text>
+<text x="1009.3" y="388" text-anchor="middle" class="tick">One-Sided Aliases</text>
+<text x="1009.3" y="401" text-anchor="middle" class="tick">(n=237)</text>
+<rect x="608" y="412" width="11" height="11" rx="2" fill="#334155"/>
+<text x="624" y="421.5" class="legend">Fill Raw Outcome</text>
+<rect x="748" y="412" width="11" height="11" rx="2" fill="#D97706"/>
+<text x="764" y="421.5" class="legend">~+1s BBO Net of Fee</text>
+<rect x="912" y="412" width="11" height="11" rx="2" fill="#DC2626"/>
+<text x="928" y="421.5" class="legend">~+3s BBO Net of Fee</text>
+<text x="1090" y="444" text-anchor="end" class="src">Source: Millibook Public Sample · 2026-12-18 UTC · Stratified de-identified aliases</text>
+</svg>
