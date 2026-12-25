@@ -2,13 +2,13 @@
 <defs><style>
 text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
 .title { font-size: 16px; font-weight: 700; fill: #0F172A; }
-.subtitle { font-size: 11.5px; fill: #64748B; }
+.subtitle { font-size: 11.5px; fill: #475569; }
 .panel-title { font-size: 13px; font-weight: 600; fill: #0F172A; }
-.axis-lbl { font-size: 10.5px; fill: #64748B; }
-.tick { font-size: 10px; fill: #64748B; }
+.axis-lbl { font-size: 10.5px; fill: #475569; }
+.tick { font-size: 10px; fill: #475569; }
 .val { font-size: 9.8px; font-weight: 600; }
 .legend { font-size: 10.5px; fill: #334155; }
-.src { font-size: 9.5px; fill: #94A3B8; }
+.src { font-size: 9.5px; fill: #475569; }
 </style></defs>
 <rect x="1" y="1" width="1118" height="458" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
 <text x="34" y="34" class="title">Post-Block Quote Drift Across Stratified De-Identified Wallet Fills</text>

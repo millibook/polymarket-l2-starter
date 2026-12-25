@@ -57,10 +57,6 @@ RESTRICTED = (
         r"(?i)(?:/(?:users|home|root|private|etc|var|mnt|opt|srv)/|[a-z]:[\\/]user[s][\\/]|(?:^|/)\.ssh/|fil[e]://)",
     ),
     (
-        "private host",
-        r"(?i)(?:p[o]ly-ams-gcp|p[r]edict-prod|r[e]c-a-(?:lon|tyo)|r[e]c-raw-eu|m[i]llbook-back|s[e]oul-gateway|b[t]c-5m-predictor)",
-    ),
-    (
         "key material",
         r"(?i)(?:qdk_[a-z0-9_*.-]{4,}|(?:tprv|tpub|xpub|xprv)[a-z0-9]{40,}|-----BEGIN [A-Z ]*PRIVATE KEY|ssh-(?:rsa|ed25519)\s+[A-Za-z0-9+/]{30,})",
     ),
@@ -106,6 +102,28 @@ TEXT = {
     ".js",
     ".svg",
 }
+_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._\-]{4,}")
+# Salted SHA-256 digests (`pmc-safety-v1:<lowercase-token>`) so zero restricted host/repo names appear in plaintext.
+_PRIVATE_HOST_DIGESTS: frozenset[str] = frozenset({
+    "00a5f95ed88b01c4",
+    "0538d570fa59a545",
+    "1013348101911aa3",
+    "1a8dd19c16b3a054",
+    "2175066db2a05081",
+    "267c46005d73f102",
+    "5114713b230c8fd3",
+    "6e1a29f853acd39d",
+    "7d3d2ca3dded928c",
+    "7f5829afcecfbb55",
+    "83a7f0aeae3a69eb",
+    "9604d55bb88e33ed",
+    "9ae248ff51afafd5",
+    "a0d4e4821cf94209",
+    "bb344dcd2a6ac937",
+    "ca9be2a8ba362f7e",
+    "cd22cde0823bb816",
+    "cfda18ca13bd2f6f",
+})
 
 
 class Unsafe(ValueError):
@@ -120,6 +138,15 @@ def safe_text(text: str) -> None:
     for label, pattern in RULES:
         if pattern.search(text):
             raise Unsafe(label)
+    for match in _TOKEN_RE.finditer(text):
+        tok = match.group(0).strip("._-").lower()
+        if not tok:
+            continue
+        if hashlib.sha256(f"pmc-safety-v1:{tok}".encode("utf-8")).hexdigest()[:16] in _PRIVATE_HOST_DIGESTS:
+            raise Unsafe("private host")
+        for part in tok.split("."):
+            if len(part) >= 5 and hashlib.sha256(f"pmc-safety-v1:{part}".encode("utf-8")).hexdigest()[:16] in _PRIVATE_HOST_DIGESTS:
+                raise Unsafe("private host")
     for candidate in IPV6.findall(text):
         try:
             ipaddress.IPv6Address(candidate)

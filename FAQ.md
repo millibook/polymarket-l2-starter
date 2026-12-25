@@ -137,11 +137,11 @@ Read [open_ts_ms - 180_000, close_ts_ms) to anchor each token on its pre-open SN
 
 To inspect dedicated T-100s through T-1s pre-open order books directly, run python3 try_free_sample.py --pack preopen.
 
-## 6. How are dates locked for 7-day Trial and 90-day Lite plans? When are daily files published?
+## 6. How do updates, the 44-day archive window, and renewals work? When are daily files published?
 
 All partitions use UTC days. Independent London and Finland recordings start merging the previous UTC day around 00:20 UTC, with tables generally ready after 02:00 UTC.
 
-7-day Trial and 90-day Lite licenses guarantee 7 and 90 complete UTC days respectively. If activated while the previous day is still merging, pending days through activation stay included and can be pulled later by rerunning the same command.
+All four current website plans (Polymarket Lite/Pro and Predict.fun Lite/Pro) include full available history from each table's start date, 30 days of daily UTC updates from activation, and 14 free restore days (44 days total to save the full archive locally). Renewing within 44 days unlocks the renewal rate covering a 60-day rolling backfill plus the next 30 days of daily updates.
 
 Running python3 quant_sync.py --status inspects your license only; it never activates a pending key, takes an IP slot or consumes signing quota.
 
