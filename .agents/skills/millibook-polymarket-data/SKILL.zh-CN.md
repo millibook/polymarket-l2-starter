@@ -247,7 +247,7 @@ data/canon/
 
 ## 5. 历史与结算边界
 
-- 市场、秒级盘口、逐笔成交与参考价最早始于 2026-03-10，钱包交割始于 2026-04-13，毫秒增量始于 2026-04-21。套餐连续录制基线为 2026-05-01，早期归档不改变授权。涨跌盘 1h、1d 从 2026-10-20 官方开盘起收录。跨所附赠参考从 2026-12-09 开始。实际覆盖按市场查询。
+- 最早热区起点（UTC）：Polymarket 涨跌盘市场、秒级盘口与逐笔成交始于 2026-02-14，钱包交割始于 2026-02-28，预言机参考价、价格阶梯与宏观美股始于 2026-03-10（官方公开逐秒原生 `twap_60s` 广播始于 2026-09-09 13:46 UTC），`rtds_crypto_prices` 始于 2026-04-13，毫秒增量始于 2026-04-21（连续录制基线为 2026-05-01），Predict.fun 始于 2026-04-26，少量日期附赠的 `cex_leadlag_dvol` 始于 2026-12-09。早期归档不改变授权范围。涨跌盘 1h、1d 从 2026-10-20 官方开盘起收录。实际覆盖按市场查询 https://millibook.com/quality。
 - 英国伦敦近源主采（~5ms）与芬兰异地独立备采。启用原生序号后用双源位置去重、补缺和断号检测。零人工插值。每日约 00:20 UTC 开始合表。结合可用的每日 quality_manifest、GET /v1/quality 发布及缺口说明、GET /v1/coverage 文件日期核查。文件存在不保证逐事件连续。
 - 逐场读取 `markets.oracle_source`、`settlement_regime`、`twap_window_sec` 和 `tie_rule`。按 UTC 开盘时间，Chainlink 涨跌盘至 2026-08-06 采用 `CHAINLINK_SPOT`（0 秒）。2026-08-07 至 08-13 的 5m 使用 `CHAINLINK_TWAP30`（30 秒），15m 和 4h 使用 `CHAINLINK_TWAP60`（60 秒）。2026-08-14 起这三个周期采用 60s TWAP。2026-11-30 13:48 UTC 起标为 `POLYBOLT_CHAINLINK_TWAP60`，窗口仍为 60 秒。具体规则以单场配置为准。1h、1d 和 Strike 需区分 Binance 与 Chainlink。UMA 事件区分 closedTime 和 resolvedTime。
 - `twap_30s` 与 `twap_60s` **仅收录官方公开频道真实推送的原生观测值，零人工插值、零预计算混填**。自 2026-08-07 合约切换 TWAP 结算至 2026-09-09 13:46:47 UTC（BTC 首条原生 60s TWAP）前，公开频道仅推送 1Hz Chainlink 现价（`spot_or_oracle_price`），因此该区间 `twap_30s`、`twap_60s` 与 `twap_vs_spot_bps` 严格保留 `null`。回测标准用法：① 精确官方开盘基准价、收盘结算价与胜负结果直接读取 `markets` 的 `price_to_beat`、`settlement_price`、`settlement_outcome`；② 盘中特征如需逐秒近似均价，对同表 `spot_or_oracle_price` 在 `[T-W, T)`（不含当前秒 `T`，`W=30` 或 `60`，现价断流超过 `30s` 置空防失真）做阶梯时间加权计算。完整注意事项与 FAQ 见 [FAQ.zh-CN.md](https://millibook.com/FAQ.zh-CN.md)。市场存在不代表有成交。2026-07-17 02:15 UTC 的 ETH 15m 尚未找到官方市场记录。

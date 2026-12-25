@@ -40,7 +40,7 @@ BTC 5m contracts switched from Chainlink instantaneous spot to a 30-second TWAP 
 
 - **Daily flip rate**: Instantaneous closing spot `close_spot >= price_to_beat` disagrees with the official settlement winner in 23 of 287 rounds, or 8.01%. Comparing `close_spot` against `open_spot` increases mismatches to 37 of 287 rounds, or 12.89%.
 - **Concentration near the strike (post-hoc grouping)**: Grouping by final closing distance from `price_to_beat`, 20 of 63 rounds within 5 bps flip (31.7%), including 10 of 26 rounds (38.5%) within 2 bps and 10 of 37 rounds (27.0%) between 2 and 5 bps. Beyond 20 bps, 0 of 86 rounds flip. An independent 3-day check on [Hugging Face](https://huggingface.co/datasets/millibook/polymarket-btc-5m-l2-3d) (Dec 21–23, 2026 UTC) finds 69 of 863 closes disagreeing (8.00%), and 64 of 248 within 5 bps (25.81%).
-- **Causal window tracking**: Filtering strictly by `oracle.recv_ts_ns`, at 15 seconds before close (44 to 45 of the 60 window seconds received), current spot matches the final winner in 94.77% of rounds, projecting remaining seconds from observed spot matches 98.95%, and the market's own `T-15s` mid-price direction already matches 99.30%.
+- **Causal window tracking**: Filtering strictly by `oracle.recv_ts_ns`, at 15 seconds before close (44 to 45 of the 60 window seconds received), current spot matches the final winner in 94.77% of rounds, projecting remaining seconds from observed spot matches 98.95%, and the prior completed 1-second book bucket (`ts_s - 1`, exchange timestamp rather than physical receipt proof) mid-price direction already matches 99.30%.
 
 ### 3. On-chain settlement lag and post-block quote drift
 
@@ -50,7 +50,7 @@ Joining the stratified 5,000-row de-identified `wallet_fills` excerpt (1,000 row
 
 - **Sample alias profile**: Within this excerpt, 185 of 1,282 aliases (14.4%) meet the `two_sided_profile` rule (same-market two-outcome or two-side activity, or at least 5 fills with >= 25% on the minority side) and account for 2,728 of 5,000 rows (54.6%); strictly same-market two-sided aliases number 167. Because the excerpt draws 1,000 rows per domain, these counts describe the sample rather than platform-wide shares.
 - **Indexing lag & exchange-clock drift**: Note that `wallet_fills.recv_ts_ns` lags `exchange_ts_ms` by ~180 seconds in this excerpt (median 147s–157s in the 3-day HF dataset), so this table measures post-block quote drift around `exchange_ts_ms`, not live 1-second execution. Measuring `book.exchange_ts_ms - fill.exchange_ts_ms`, median absolute distance between fill price and book mid is 0.50¢ at -1.0s and 0.0s, widening to 1.50¢, 2.05¢, 2.50¢, and 3.50¢ at +1.0s, +2.0s, +3.0s, and +5.0s (chart plots +1s/+3s horizons; text quotes +1s/+2s).
-- **Post-block BBO net of fees**: All 401 paired BTC 5m fills average +1.26¢ per share to settlement at their original fill price, dropping to -0.29¢ at ~+1.0s opposing BBO after dynamic taker fees and -0.45¢ at ~+2.0s.
+- **Post-block BBO net of fees**: All 401 paired BTC 5m fills (including 102 `SELL` records) average +1.26¢ per share to settlement at their original fill price (unadjusted for original transaction fees), dropping to -0.29¢ at ~+1.0s opposing BBO after dynamic taker fees and -0.45¢ at ~+2.0s.
 
 Ex-post alias groupings do not establish live Maker or Taker roles or resting queue fillability. Multi-month archives with unredacted `0x` wallet addresses are provided in Millibook Pro.
 
@@ -126,7 +126,7 @@ python3 examples/06_latency_and_fee_reality_check.py
 
 ### Companion Tool and Maintenance
 
-- **Audit existing backtest logs**: [millibook/polymarket-checks](https://github.com/millibook/polymarket-checks) provides a zero-dependency CLI, Python library, under-500-token Agent Skill, and 44 JSON test vectors for historical fee drift, bucket clock leaks, and TWAP flips.
+- **Audit existing backtest logs**: [millibook/polymarket-checks](https://github.com/millibook/polymarket-checks) provides a zero-dependency CLI, Python library, under-500-token Agent Skill, and 50 JSON test vectors for historical fee drift, bucket clock leaks, and TWAP flips.
 - **Maintenance**: Schema docs, fee schedules, and settlement cutovers track live Polymarket updates. If you spot a data or rule edge case, open a [GitHub Issue](https://github.com/millibook/polymarket-l2-starter/issues).
 
 [Agent Skill](.agents/skills/millibook-polymarket-data/SKILL.md) · [Notices & FAQ](FAQ.md) · [LLM reference](llms.txt) · [HTTP API](https://millibook.com/en/docs#api) · [Data notes](DATA.md) · [MIT for code](LICENSE)
